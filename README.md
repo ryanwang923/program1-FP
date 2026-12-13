@@ -85,8 +85,8 @@ chosen with `rand() % 3`**:
 - **Real-time music synthesizer** (no audio files): kick, snare, hi-hat,
   bass and arpeggio over an Am–F–C–G loop, generated sample by sample. The
   music counts time in beats, so tempo changes are seamless.
-- **Level system:** every 3 food → next level: +10 BPM (faster snake, up to
-  150 BPM), a new theme (board colors and obstacle type: stones, boulders,
+- **Level system:** every 3 food → next level: +14 BPM (faster snake, up to
+  160 BPM), a new theme (board colors and obstacle type: stones, boulders,
   ice crystals, trees, lava rocks) and a new obstacle layout chosen with
   `rand()`, with more obstacles each level (`OBSTACLE_GROWTH_PERCENT`). The
   snake keeps its length.
@@ -101,8 +101,10 @@ chosen with `rand() % 3`**:
   the board around it is lit, and every obstacle and fruit casts a soft
   shadow away from the head. Food glows a little so it can be found in the
   dark.
-- **Bearded-dragon head** (an original drawing made from shapes): spiky beard,
-  blinking eyes, and a mouth that opens on every beat (wide open after a crash).
+- **Bearded-dragon head** (an original drawing made from shapes): orange face,
+  spiky beard, blinking eyes, and a big mouth that opens on every beat (wide
+  open after a crash).
+- **Sparkles:** twinkling yellow stars pop up around the head after eating.
 - **Game feel:** smooth (eased) movement between cells; shiny apples,
   spinning gems and five kinds of obstacles (all drawn in code); particle
   bursts, screen shake, flashing board frame, rhythm-game beat bar; a
@@ -191,6 +193,7 @@ for example:
 | Constant | Default | Meaning |
 |---|---|---|
 | `BASE_BPM` | 100 | tempo of level 1 = snake steps per minute |
+| `BPM_PER_LEVEL` | 14 | how much faster each level is (BPM) |
 | `FOOD_PER_LEVEL` | 3 | food needed to clear a level |
 | `LEVELS_TO_WIN` | 5 | levels to clear for a win |
 | `OBSTACLE_GROWTH_PERCENT` | 2 | % of the cells added as obstacles per level |

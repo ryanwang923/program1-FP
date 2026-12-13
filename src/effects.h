@@ -15,6 +15,16 @@
 #include "raylib.h"
 
 #define MAX_PARTICLES 256
+#define MAX_SPARKLES  24
+
+/* A four-pointed star that pops up, twinkles and fades (shown after eating). */
+typedef struct {
+    Vector2 pos;        /* pixels */
+    float delay;        /* seconds before it appears */
+    float life;         /* seconds left; <= 0 means unused */
+    float maxLife;
+    float size;         /* radius of the star's points, in pixels */
+} Sparkle;
 
 typedef struct {
     Vector2 pos;        /* pixels */
@@ -27,6 +37,7 @@ typedef struct {
 
 typedef struct {
     Particle particles[MAX_PARTICLES];
+    Sparkle sparkles[MAX_SPARKLES];
     float shake;        /* current shake strength in pixels, decays to 0 */
     Vector2 shakeOffset;/* offset applied to the board this frame */
 } Effects;
@@ -35,6 +46,10 @@ void EffectsReset(Effects *fx);
 
 /* Spawns `count` particles flying out of `center` in random directions. */
 void EffectsBurst(Effects *fx, Vector2 center, Color color, int count, float speed);
+
+/* Pops `count` twinkling stars at random spots around `center`, at most
+ * `radius` pixels away, one after another. */
+void EffectsSparkles(Effects *fx, Vector2 center, float radius, float size, int count);
 
 /* Starts a screen shake (the stronger of the current and new one wins). */
 void EffectsShake(Effects *fx, float amount);

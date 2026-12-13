@@ -75,7 +75,7 @@ Show each rule in code and then in the game:
   half-beat events; `STEP_LATE_GRACE_MS` lets slightly late taps still turn.
 - **Judgement** — `RhythmJudge`: PERFECT / GOOD / MISS windows, one judgement
   per beat, combo multiplier.
-- **Levels** — `LevelUp`: +10 BPM, `MapClearObstacles` + `SpawnObstacles`
+- **Levels** — `LevelUp`: +14 BPM (`BPM_PER_LEVEL`), `MapClearObstacles` + `SpawnObstacles`
   with `SpawnObstacleCount(level)` (new random layout, more obstacles),
   `ThemeForLevel` in `theme.c` (a switch, not a global table) picks the
   board colors and obstacle type; `draw.c` fades the colors (`ThemeFade`)
@@ -91,7 +91,8 @@ Show each rule in code and then in the game:
 - **Game feel** — `draw.c` → `StepProgress` / `PreviousCell` (smooth movement
   from the ring buffer), `DrawBodyPath` (equal-width body, one piece per
   cell), `sprites.c` (food, obstacles and `SpriteLizardHead`, all built from
-  shapes), `effects.c` (particles, shake via `Camera2D`), beat bar
+  shapes), `effects.c` (particles, sparkle stars `EffectsSparkles`, shake via
+  `Camera2D`), beat bar
   `DrawBeatBar`.
 - **Font** — `ui_text.c`: TrueType font loaded at two sizes, stored in the
   `Game` struct (no globals).

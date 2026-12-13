@@ -198,6 +198,9 @@ static void EatFood(Game *game, GridPos cell)
     Vector2 where = DrawCellCenter(game, cell);
     EffectsBurst(&game->fx, where, isBooster ? GOLD : RED, isBooster ? 40 : 18, isBooster ? 320.0f : 200.0f);
     EffectsShake(&game->fx, isBooster ? SHAKE_BOOSTER : SHAKE_EAT);
+    /* Twinkling stars pop up around the head (it is on the food cell now). */
+    EffectsSparkles(&game->fx, where, game->cellSize * 0.95f, game->cellSize * 0.28f,
+                    isBooster ? SPARKLES_BOOSTER : SPARKLES_FOOD);
 
     if (isBooster) {
         /* The booster TYPE is decided now, with rand(). */
