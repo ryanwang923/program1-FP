@@ -28,7 +28,9 @@ Written in C with [raylib](https://www.raylib.com/), playable in the browser
    changes your score.
 5. Eat **apples** to grow. Eat the **golden gem** for a random booster.
 6. Every **3 food clears a level**: the music (and the snake) gets faster,
-   and the snake keeps its length. Clear all levels (5 on normal maps) to
+   the board gets a new look (Stone Garden, Canyon, Frozen Lake, Autumn
+   Forest, Volcano) and the obstacles are placed again - more of them. The
+   snake keeps its length. Clear all levels (5 on normal maps) to
    **win**. Hitting a wall, an obstacle or yourself ends the game, unless you
    hold an extra life.
 7. Afterwards choose **New Game** or **Quit**.
@@ -83,8 +85,11 @@ chosen with `rand() % 3`**:
 - **Real-time music synthesizer** (no audio files): kick, snare, hi-hat,
   bass and arpeggio over an Am–F–C–G loop, generated sample by sample. The
   music counts time in beats, so tempo changes are seamless.
-- **Level system:** every 3 food → next level, +10 BPM (faster snake, up to
-  150 BPM) and 2 more obstacles; the snake keeps its length.
+- **Level system:** every 3 food → next level: +10 BPM (faster snake, up to
+  150 BPM), a new theme (board colors and obstacle type: stones, boulders,
+  ice crystals, trees, lava rocks) and a new obstacle layout chosen with
+  `rand()`, with more obstacles each level (`OBSTACLE_GROWTH_PERCENT`). The
+  snake keeps its length.
 - **Fair collisions:** when the next step would crash, the snake waits up to
   150 ms (`COLLISION_GRACE_MS`) for a saving turn. Two quick turns are both
   remembered (turn queue). After a crash the hit cell is marked in red and the
@@ -152,7 +157,8 @@ src/
   audio.c/.h   music synthesizer (AudioStream) + sound effects
   effects.c/.h particles and screen shake
   draw.c/.h    board, snake, HUD and beat bar drawing
-  sprites.c/.h apple, gem and stone drawings (made from shapes)
+  sprites.c/.h apple, gem and the five obstacle drawings (made from shapes)
+  theme.c/.h   board colors and obstacle type of each level
   ui_text.c/.h text drawing with the TrueType font
   storage.c/.h high score (file / localStorage)
 assets/fonts/   Liberation Sans Bold + its licence (SIL OFL 1.1)
@@ -180,6 +186,7 @@ for example:
 | `BASE_BPM` | 100 | tempo of level 1 = snake steps per minute |
 | `FOOD_PER_LEVEL` | 3 | food needed to clear a level |
 | `LEVELS_TO_WIN` | 5 | levels to clear for a win |
+| `OBSTACLE_GROWTH_PERCENT` | 2 | % of the cells added as obstacles per level |
 | `SPEED_BOOST_BEATS` | 8 | how long the Speed Booster lasts |
 | `SIZE_REDUCER_AMOUNT` | 3 | segments removed by the Size Reducer |
 | `BOOSTER_FOOD_CHANCE` | 30 | % of food that is booster food |
