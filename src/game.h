@@ -56,6 +56,14 @@ typedef enum {
     CRASH_SELF
 } CrashCause;
 
+/* Game mode, chosen on the map screen (M) or in the end-of-round menu. */
+typedef enum {
+    MODE_NORMAL = 0,    /* clear every level to win; tempo capped at MAX_BPM */
+    MODE_INFINITE,      /* no last level, +BPM_PER_LEVEL per level, no cap */
+    MODE_HARDCORE,      /* no last level, +HARDCORE_BPM_PER_LEVEL per level */
+    MODE_COUNT
+} GameMode;
+
 #define MAP_INPUT_DIGITS 2  /* sizes are 5..40, so two digits are enough */
 
 /* State of the map size input screen. */
@@ -79,8 +87,8 @@ typedef struct {
 
     /* Menus */
     MapInput mapInput;  /* map size input screen */
-    int menuSelection;  /* end-of-round prompt: 0 = New Game, 1 = Infinite Version, 2 = Quit */
-    bool infinite;      /* Infinite Version: no last level, the music keeps speeding up */
+    int menuSelection;  /* end-of-round prompt: 0 New Game, 1 Infinite, 2 Hard Core, 3 Quit */
+    GameMode mode;      /* Normal, Infinite Version or Hard Core */
     bool quitRequested; /* set by "Quit" on desktop to leave the main loop */
     bool showDebug;     /* F3: show clock / audio diagnostics */
 
@@ -114,6 +122,20 @@ typedef struct {
     int cellSize;       /* size of one grid cell in pixels */
     Vector2 boardOrigin;/* top-left pixel of the board on screen */
 } Game;
+
+/* True in the modes without a last level (Infinite Version, Hard Core). */
+static inline bool GameIsEndless(const Game *game)
+{
+    return game->mode != MODE_NORMAL;
+}
+
+/* Short name of a mode for the HUD and menus ("INFINITE", ...). */
+static inline const char *GameModeName(GameMode mode)
+{
+    if (mode == MODE_INFINITE) return "INFINITE";
+    if (mode == MODE_HARDCORE) return "HARD CORE";
+    return "NORMAL";
+}
 
 /* Opens the window and allocates the Game. Returns NULL on failure. */
 Game *GameCreate(void);

@@ -36,8 +36,8 @@ bool GameplayStartRound(Game *game)
     }
 
     game->foodEaten = 0;
-    /* The Infinite Version has no last level (0 = no target). */
-    game->levelsToWin = game->infinite ? 0 : ComputeLevelsToWin(&game->map);
+    /* Infinite Version and Hard Core have no last level (0 = no target). */
+    game->levelsToWin = GameIsEndless(game) ? 0 : ComputeLevelsToWin(&game->map);
     game->foodTarget = game->levelsToWin * FOOD_PER_LEVEL;
     game->score = 0;
     game->newHighScore = false;
@@ -59,9 +59,12 @@ bool GameplayStartRound(Game *game)
     SpawnFood(&game->map, &game->snake);
 
     /* Music starts with a count-in bar; the snake waits for it.
-     * The Infinite Version has its own song. */
+     * Every mode has its own song. */
+    SongId song = SONG_NORMAL;
+    if (game->mode == MODE_INFINITE) song = SONG_INFINITE;
+    if (game->mode == MODE_HARDCORE) song = SONG_HARDCORE;
     RhythmReset(&game->rhythm, BASE_BPM);
-    AudioMusicStart(&game->audio, game->infinite ? SONG_INFINITE : SONG_NORMAL, BASE_BPM);
+    AudioMusicStart(&game->audio, song, BASE_BPM);
 
     game->screen = SCREEN_PLAYING;
     return true;
@@ -81,9 +84,10 @@ static void EndRound(Game *game, bool won)
         game->newHighScore = true;
         StorageSaveHighScore(game->score);
     }
-    /* The prompt starts on "New Game", or on "Infinite Version" (entry 1)
-     * after an infinite round, so ENTER replays the same mode. */
-    game->menuSelection = game->infinite ? 1 : 0;
+    /* The prompt starts on the entry of the mode just played (entries
+     * 0, 1, 2 = New Game, Infinite Version, Hard Core, in GameMode
+     * order), so ENTER replays the same mode. */
+    game->menuSelection = (int)game->mode;
     game->roundEndTime = GetTime();
     game->screen = won ? SCREEN_WIN : SCREEN_GAME_OVER;
 }
@@ -181,8 +185,9 @@ static CrashCause CheckCollision(const Game *game, GridPos next)
 static void LevelUp(Game *game)
 {
     game->level++;
-    float bpm = BASE_BPM + BPM_PER_LEVEL * (game->level - 1);
-    if (!game->infinite && bpm > MAX_BPM) bpm = MAX_BPM;   /* Infinite: no limit */
+    float perLevel = (game->mode == MODE_HARDCORE) ? HARDCORE_BPM_PER_LEVEL : BPM_PER_LEVEL;
+    float bpm = BASE_BPM + perLevel * (game->level - 1);
+    if (!GameIsEndless(game) && bpm > MAX_BPM) bpm = MAX_BPM;  /* endless modes: no limit */
     game->rhythm.bpm = bpm;
     AudioMusicSetBpm(&game->audio, bpm);
     MapClearObstacles(&game->map);

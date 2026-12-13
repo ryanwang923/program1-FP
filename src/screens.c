@@ -169,7 +169,8 @@ void ScreensUpdateMapInput(Game *game)
                 AdjustOffset(game, key);
                 break;
             case KEY_M:
-                game->infinite = !game->infinite;   /* Normal <-> Infinite Version */
+                /* Normal -> Infinite Version -> Hard Core -> Normal ... */
+                game->mode = (GameMode)((game->mode + 1) % MODE_COUNT);
                 break;
             default:
                 break;
@@ -267,9 +268,16 @@ static void DrawGuide(const Game *game, float top)
     GuideText(game, "Press ON THE BEAT: PERFECT / GOOD", rx - 22, y + 26, 18, RAYWHITE);
     GuideText(game, "builds a combo = more points", rx - 22, y + 50, 17, COLOR_DIM_TEXT);
     GuideText(game, TextFormat("%d food = next level (faster music)", FOOD_PER_LEVEL), rx - 22, y + 78, 18, RAYWHITE);
-    GuideText(game, game->infinite ? "Endless levels, always faster!   P / ESC: pause"
-                                   : "Clear every level to win!   P / ESC: pause",
-              rx - 22, y + 104, 17, game->infinite ? COLOR_BOOSTER_TEXT : COLOR_DIM_TEXT);
+    const char *goal = "Clear every level to win!   P / ESC: pause";
+    Color goalColor = COLOR_DIM_TEXT;
+    if (game->mode == MODE_INFINITE) {
+        goal = "Endless levels, always faster!   P / ESC: pause";
+        goalColor = COLOR_BOOSTER_TEXT;
+    } else if (game->mode == MODE_HARDCORE) {
+        goal = TextFormat("HARD CORE: +%.0f BPM every level!   P / ESC: pause", HARDCORE_BPM_PER_LEVEL);
+        goalColor = COLOR_LIFE_TEXT;
+    }
+    GuideText(game, goal, rx - 22, y + 104, 17, goalColor);
 }
 
 void ScreensDrawMapInput(const Game *game)
@@ -277,9 +285,16 @@ void ScreensDrawMapInput(const Game *game)
     const MapInput *in = &game->mapInput;
     DrawCentered(game, "RHYTHM SNAKE", 34, 64, COLOR_TITLE);
     DrawCentered(game, "Move to the beat. Eat. Grow. Survive.", 100, 20, COLOR_DIM_TEXT);
-    DrawCentered(game, game->infinite ? "Mode: INFINITE VERSION   (M: switch to normal)"
-                                      : "Mode: NORMAL   (M: switch to Infinite Version)",
-                 128, 18, game->infinite ? COLOR_BOOSTER_TEXT : RAYWHITE);
+    const char *modeLine = "Mode: NORMAL   (M: change mode)";
+    Color modeColor = RAYWHITE;
+    if (game->mode == MODE_INFINITE) {
+        modeLine = "Mode: INFINITE VERSION   (M: change mode)";
+        modeColor = COLOR_BOOSTER_TEXT;
+    } else if (game->mode == MODE_HARDCORE) {
+        modeLine = "Mode: HARD CORE   (M: change mode)";
+        modeColor = COLOR_LIFE_TEXT;
+    }
+    DrawCentered(game, modeLine, 128, 18, modeColor);
 
     DrawField(game, 0, "WIDTH");
     DrawField(game, 1, "HEIGHT");
@@ -334,16 +349,18 @@ void ScreensDrawPaused(const Game *game)
 
 /* ---------- End of round: New Game / Quit ---------- */
 
-/* End-of-round menu entries, top to bottom. */
+/* End-of-round menu entries, top to bottom. The first three are in the
+ * same order as GameMode, so an entry number is also its mode. */
 #define MENU_NEW_GAME   0
 #define MENU_INFINITE   1
-#define MENU_QUIT       2
+#define MENU_HARDCORE   2
+#define MENU_QUIT       3
 
 static void ChooseMenuOption(Game *game)
 {
-    if (game->menuSelection == MENU_NEW_GAME || game->menuSelection == MENU_INFINITE) {
-        /* Both go to the map size screen; the mode is remembered there. */
-        game->infinite = (game->menuSelection == MENU_INFINITE);
+    if (game->menuSelection != MENU_QUIT) {
+        /* All modes go to the map size screen; the mode is remembered there. */
+        game->mode = (GameMode)game->menuSelection;
         ScreensOpenMapInput(game);
         return;
     }
@@ -373,6 +390,7 @@ void ScreensUpdateRoundEnd(Game *game)
                 break;
             case KEY_N: game->menuSelection = MENU_NEW_GAME; ChooseMenuOption(game); return;
             case KEY_I: game->menuSelection = MENU_INFINITE; ChooseMenuOption(game); return;
+            case KEY_H: game->menuSelection = MENU_HARDCORE; ChooseMenuOption(game); return;
             case KEY_Q: game->menuSelection = MENU_QUIT;     ChooseMenuOption(game); return;
             case KEY_ENTER: case KEY_KP_ENTER: case KEY_SPACE:
                 ChooseMenuOption(game);
@@ -385,7 +403,7 @@ void ScreensUpdateRoundEnd(Game *game)
 
 static void DrawMenuOption(const Game *game, const char *text, int y, bool selected)
 {
-    float size = 30;
+    float size = 26;
     float w = UiMeasureText(&game->text, text, size);
     float x = (SCREEN_WIDTH - w) / 2;
     if (selected) {
@@ -410,10 +428,11 @@ void ScreensDrawRoundEnd(const Game *game)
         DrawCentered(game, cause, 90, 22, COLOR_DIM_TEXT);
     }
     DrawCentered(game, TextFormat("SCORE  %d", game->score), 120, 36, RAYWHITE);
-    if (game->infinite) {
-        DrawCentered(game, TextFormat("INFINITE    Level %d  (%.0f BPM)    Food %d    Length %d",
-                                game->level, r->bpm, game->foodEaten, game->snake.length),
-                     166, 20, COLOR_BOOSTER_TEXT);
+    if (GameIsEndless(game)) {
+        DrawCentered(game, TextFormat("%s    Level %d  (%.0f BPM)    Food %d    Length %d",
+                                GameModeName(game->mode), game->level, r->bpm,
+                                game->foodEaten, game->snake.length),
+                     166, 20, game->mode == MODE_HARDCORE ? COLOR_LIFE_TEXT : COLOR_BOOSTER_TEXT);
     } else {
         DrawCentered(game, TextFormat("Level %d / %d    Food %d / %d    Length %d",
                                 game->level, game->levelsToWin, game->foodEaten, game->foodTarget,
@@ -429,10 +448,11 @@ void ScreensDrawRoundEnd(const Game *game)
         DrawCentered(game, TextFormat("High score: %d", game->highScore), 222, 20, COLOR_DIM_TEXT);
     }
 
-    DrawMenuOption(game, "New Game", 256, game->menuSelection == MENU_NEW_GAME);
-    DrawMenuOption(game, "Infinite Version", 304, game->menuSelection == MENU_INFINITE);
-    DrawMenuOption(game, "Quit", 352, game->menuSelection == MENU_QUIT);
-    DrawCentered(game, "W / S to choose, ENTER to confirm  (N / I / Q shortcuts)", 400, 18, COLOR_DIM_TEXT);
+    DrawMenuOption(game, "New Game", 252, game->menuSelection == MENU_NEW_GAME);
+    DrawMenuOption(game, "Infinite Version", 290, game->menuSelection == MENU_INFINITE);
+    DrawMenuOption(game, "Hard Core", 328, game->menuSelection == MENU_HARDCORE);
+    DrawMenuOption(game, "Quit", 366, game->menuSelection == MENU_QUIT);
+    DrawCentered(game, "W / S to choose, ENTER to confirm  (N / I / H / Q shortcuts)", 404, 16, COLOR_DIM_TEXT);
 
     /* The same "how to play" panel as on the start screen, as a reminder
      * before the next round. */

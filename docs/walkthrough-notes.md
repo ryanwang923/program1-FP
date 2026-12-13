@@ -67,20 +67,27 @@ Show each rule in code and then in the game:
 
 ## 6:00 – 8:30 Advanced part (15 %)
 - **Synthesizer** — `audio.c`: `AudioUpdate` refills the stream when a buffer
-  was played; `GenerateMusic` computes samples and counts **beats**;
-  `TriggerSixteenth` plays the kick on every beat, then calls
-  `NormalSongStep` or `InfiniteSongStep` (chosen by `audio->song`, set in
-  `AudioMusicStart`) for the snare / hi-hat / bass / arpeggio pattern.
+  was played; `GenerateMusic` computes samples and counts **beats**.
+  `songs.c`: `SongTriggerSixteenth` plays the kick on every beat, then calls
+  `NormalSongStep` / `InfiniteSongStep` / `HardcoreSongStep` (chosen by
+  `audio->song`, set in `AudioMusicStart`), which read the song's note
+  tables. `SongSynthSample` turns the voices into waves (saw, square,
+  marimba = sine + 4th harmonic) and mixes them; `PumpGain` is the EDM
+  "side-chain pump" of the normal song.
+- **Sound effects** — `BuildSfx` builds one set per song at startup
+  (`FillNormalSfx` / `FillInfiniteSfx` / `FillHardcoreSfx`);
+  `AudioPlaySfx` plays the set of the current song.
 - **Beat clock** — `rhythm.c` → `RhythmUpdateClock`: follows the music position
   and smooths it; falls back to a timer if the browser blocks audio.
 - **Scheduler** — `gameplay.c` → `RunStepScheduler`: turns the beat clock into
   half-beat events; `STEP_LATE_GRACE_MS` lets slightly late taps still turn.
 - **Judgement** — `RhythmJudge`: PERFECT / GOOD / MISS windows, one judgement
   per beat, combo multiplier.
-- **Infinite Version** — `Game.infinite` (set by the end menu or M on the
-  map screen). `GameplayStartRound` sets `levelsToWin = 0` ("no target"),
+- **Modes** — `Game.mode` (`GameMode`: Normal / Infinite / Hard Core, set by
+  the end menu or M on the map screen). For the endless modes
+  (`GameIsEndless`) `GameplayStartRound` sets `levelsToWin = 0` ("no target"),
   `EatFood` only wins when there is a target, and `LevelUp` skips the
-  `MAX_BPM` limit. `SpawnObstacleCount` caps obstacles at
+  `MAX_BPM` limit; Hard Core adds `HARDCORE_BPM_PER_LEVEL` (+35) per level. `SpawnObstacleCount` caps obstacles at
   `OBSTACLE_MAX_PERCENT` so endless levels never fill the map.
 - **Levels** — `LevelUp`: +14 BPM (`BPM_PER_LEVEL`), `MapClearObstacles` + `SpawnObstacles`
   with `SpawnObstacleCount(level)` (new random layout, more obstacles),

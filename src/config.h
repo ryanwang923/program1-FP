@@ -84,6 +84,7 @@
 #define BPM_PER_LEVEL       14.0f   /* each level makes the music this much faster */
 #define MAX_BPM             160.0f  /* tempo never goes above this (normal mode only;
                                        the Infinite Version keeps speeding up) */
+#define HARDCORE_BPM_PER_LEVEL 35.0f /* Hard Core mode: much faster per level, no cap */
 
 /* ---------- Win condition ---------- */
 /* The player wins after clearing LEVELS_TO_WIN levels (FOOD_PER_LEVEL food

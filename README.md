@@ -33,14 +33,20 @@ Written in C with [raylib](https://www.raylib.com/), playable in the browser
    snake keeps its length. Clear all levels (5 on normal maps) to
    **win**. Hitting a wall, an obstacle or yourself ends the game, unless you
    hold an extra life.
-7. Afterwards choose **New Game**, **Infinite Version** or **Quit**.
+7. Afterwards choose **New Game**, **Infinite Version**, **Hard Core** or
+   **Quit**.
 
 **Infinite Version:** the same game without a last level. Every 3 food is
 still a new level, and the music keeps getting faster with no upper limit
 (+14 BPM per level). It has its own song (a tropical-pop marimba groove)
-and matching marimba sound effects. It ends only when you crash. Choose it
-in the end menu,
-or press **M** on the map size screen to switch modes.
+and matching marimba sound effects. It ends only when you crash.
+
+**Hard Core:** like the Infinite Version (no last level), but every level
+is **+35 BPM** (`HARDCORE_BPM_PER_LEVEL`): 100 → 135 → 170 → 205 → ...
+It has its own sassy pop / R&B song and finger-snap sound effects.
+
+Choose a mode in the end menu, or press **M** on the map size screen to
+cycle Normal → Infinite Version → Hard Core.
 
 ### Controls
 
@@ -50,8 +56,8 @@ or press **M** on the map size screen to switch modes.
 | P or ESC | Pause / resume |
 | Q (paused) | Quit to the map screen |
 | `[` / `]` | Audio offset −/+ 10 ms (title and pause screens) |
-| M (map screen) | Switch between Normal and Infinite Version |
-| W / S + ENTER | Choose New Game / Infinite Version / Quit at the end (N / I / Q shortcuts) |
+| M (map screen) | Cycle the mode: Normal / Infinite Version / Hard Core |
+| W / S + ENTER | Choose New Game / Infinite Version / Hard Core / Quit at the end (N / I / H / Q shortcuts) |
 | F3 | Show timing diagnostics |
 
 ## Features
@@ -74,7 +80,7 @@ or press **M** on the map size screen to switch modes.
   maps need fewer levels, so the snake never has to fill more than a quarter
   of the map: 5 × 5 → 2 levels (6 food), 10 × 10 → 5 levels (15 food).
 - After a round: **New Game** (back to the map size screen), **Infinite
-  Version** (same, in endless mode) or **Quit**
+  Version** / **Hard Core** (same, in an endless mode) or **Quit**
   (closes the window; on the web a goodbye screen is shown).
 
 ### Booster system
@@ -91,17 +97,26 @@ chosen with `rand() % 3`**:
 - **Rhythm mechanic:** the snake is driven by the music clock, not a timer.
   Taps are judged in a ±60 ms (PERFECT) / ±130 ms (GOOD) window; only the first
   tap per beat counts. Combo gives ×2 / ×3 / ×4 score multipliers.
-- **Real-time music synthesizer** (no audio files): kick, snare, hi-hat,
-  bass and arpeggio, generated sample by sample. Two songs: an Am–F–C–G loop
-  (square-wave arpeggio) for the normal game, and an 8-bar Bm–G–D–A
-  tropical / dancehall-pop groove for the Infinite Version. Its bounce comes
-  from the "3-3-2" rhythm (a bar of sixteenths felt as 3 + 3 + 2, 3 + 3 + 2):
-  an original marimba melody on those accents (sine + 4th harmonic, like a
-  real marimba bar), a sub bass, claps with a dancehall rim click and a
-  shaker. In both songs the kick is exactly on every beat. The music counts
-  time in beats, so tempo changes are seamless.
+- **Real-time music synthesizer** (no audio files): drums, bass, chords and
+  melody generated sample by sample (`songs.c`). One original 8-bar song
+  per mode, each in the style of a pop genre:
+  - **Normal** — melodic progressive house (F#m–D–A–E): four-on-the-floor
+    kick, wide "supersaw" chords (two detuned saws per note) that *pump*
+    (duck after every kick and swell back, like EDM side-chaining), off-beat
+    bass, a plucked lead melody, claps and open hi-hats.
+  - **Infinite Version** — tropical / dancehall pop (Bm–Em–G–A) on the
+    "3-3-2" rhythm (a bar of sixteenths felt as 3 + 3 + 2, 3 + 3 + 2): a
+    marimba riff (sine + 4th harmonic, like a real marimba bar) and the bass
+    both hit those accents, quiet ghost kicks push them, plus claps, marimba
+    chords and a shaker.
+  - **Hard Core** — sassy pop / R&B (Gm–Eb–Cm–D): finger snaps on 2 and 4,
+    a funky staccato square bass with octave jumps, a staccato synth riff,
+    organ chord stabs and a hi-hat roll at the end of each bar.
+
+  In every song the kick is exactly on every beat (the tap cue). The music
+  counts time in beats, so tempo changes are seamless.
 - **Level system:** every 3 food → next level: +14 BPM (faster snake, up to
-  160 BPM; no limit in the Infinite Version), a new theme (board colors and obstacle type: stones, boulders,
+  160 BPM; no limit in the Infinite Version; +35 BPM in Hard Core), a new theme (board colors and obstacle type: stones, boulders,
   ice crystals, trees, lava rocks) and a new obstacle layout chosen with
   `rand()`, with more obstacles each level (`OBSTACLE_GROWTH_PERCENT`, never
   more than `OBSTACLE_MAX_PERCENT` = 20 % of the map). The
@@ -113,8 +128,9 @@ chosen with `rand() % 3`**:
 - **Synthesized sound effects** for eating (a "twinkle" chime with the
   stars), boosters, level-up, lost lives, crashes and winning. PERFECT and
   GOOD taps get a short, low percussion tick (clave / wooden knock), like a
-  rhythm game. In the Infinite Version every effect has a marimba version
-  in B minor (the song's key), so the effects blend into the music.
+  rhythm game. Every mode has its own effect set that matches its song:
+  marimba notes in B minor for the Infinite Version, finger snaps and
+  square-wave stabs in G minor for Hard Core.
 - **Glowing snake and dynamic lighting:** the snake is the only light in a
   dark arena. Its equal-width body glows (warm orange, cyan during Speed),
   the board around it is lit, and every obstacle and fruit casts a soft
@@ -190,7 +206,8 @@ src/
   spawn.c/.h   rand() placement of food and obstacles
   booster.c/.h Speed / Size Reducer / Extra Life
   rhythm.c/.h  beat clock, timing judgement, combo
-  audio.c/.h   music synthesizer (AudioStream) + sound effects
+  audio.c/.h   music stream (AudioStream), beat clock source + sound effects
+  songs.c/.h   the three songs: note tables and instrument sounds
   effects.c/.h particles and screen shake
   draw.c/.h    board, snake, HUD and beat bar drawing
   lighting.c/.h light map (darkness, light, shadows) and glow map
@@ -222,6 +239,7 @@ for example:
 |---|---|---|
 | `BASE_BPM` | 100 | tempo of level 1 = snake steps per minute |
 | `BPM_PER_LEVEL` | 14 | how much faster each level is (BPM) |
+| `HARDCORE_BPM_PER_LEVEL` | 35 | the same, in Hard Core mode |
 | `FOOD_PER_LEVEL` | 3 | food needed to clear a level |
 | `LEVELS_TO_WIN` | 5 | levels to clear for a win (normal mode) |
 | `OBSTACLE_MAX_PERCENT` | 20 | most obstacles on the map, in % (Infinite Version) |

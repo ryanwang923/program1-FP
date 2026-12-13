@@ -484,10 +484,13 @@ static void DrawHud(const Game *game)
 {
     const Rhythm *r = &game->rhythm;
     DrawStat(game, "SCORE", TextFormat("%d", game->score), BOARD_MARGIN, RAYWHITE);
-    const char *level = game->infinite
+    bool endless = GameIsEndless(game);
+    const char *level = endless
         ? TextFormat("%d / INF  (%.0f BPM)", game->level, r->bpm)       /* no last level */
         : TextFormat("%d / %d  (%.0f BPM)", game->level, game->levelsToWin, r->bpm);
-    DrawStat(game, game->infinite ? "LEVEL  (INFINITE)" : "LEVEL", level, BOARD_MARGIN + 190, RAYWHITE);
+    const char *label = endless ? TextFormat("LEVEL  (%s)", GameModeName(game->mode)) : "LEVEL";
+    DrawStat(game, label, level, BOARD_MARGIN + 190,
+             game->mode == MODE_HARDCORE ? COLOR_FOOD : RAYWHITE);
 
     /* Food progress bar for the current level */
     int barX = BOARD_MARGIN + 430, barW = 170;
