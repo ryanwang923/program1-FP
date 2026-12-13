@@ -37,7 +37,8 @@ Written in C with [raylib](https://www.raylib.com/), playable in the browser
 
 **Infinite Version:** the same game without a last level. Every 3 food is
 still a new level, and the music keeps getting faster with no upper limit
-(+14 BPM per level). It ends only when you crash. Choose it in the end menu,
+(+14 BPM per level), and it has its own, more driving song (D minor). It
+ends only when you crash. Choose it in the end menu,
 or press **M** on the map size screen to switch modes.
 
 ### Controls
@@ -90,8 +91,11 @@ chosen with `rand() % 3`**:
   Taps are judged in a ±60 ms (PERFECT) / ±130 ms (GOOD) window; only the first
   tap per beat counts. Combo gives ×2 / ×3 / ×4 score multipliers.
 - **Real-time music synthesizer** (no audio files): kick, snare, hi-hat,
-  bass and arpeggio over an Am–F–C–G loop, generated sample by sample. The
-  music counts time in beats, so tempo changes are seamless.
+  bass and arpeggio, generated sample by sample. Two songs: an Am–F–C–G loop
+  for the normal game and a faster-feeling Dm–B♭–C–A loop (16th-note hi-hats,
+  octave bass, thin pulse lead) for the Infinite Version. In both, the kick is
+  exactly on every beat. The music counts time in beats, so tempo changes are
+  seamless.
 - **Level system:** every 3 food → next level: +14 BPM (faster snake, up to
   160 BPM; no limit in the Infinite Version), a new theme (board colors and obstacle type: stones, boulders,
   ice crystals, trees, lava rocks) and a new obstacle layout chosen with
@@ -104,7 +108,8 @@ chosen with `rand() % 3`**:
   cause is shown.
 - **Synthesized sound effects** for eating (a "twinkle" chime with the
   stars), boosters, level-up, lost lives, crashes and winning. PERFECT and
-  GOOD taps get a short percussion tick (bright / soft), like a rhythm game.
+  GOOD taps get a short, low percussion tick (clave / wooden knock), like a
+  rhythm game.
 - **Glowing snake and dynamic lighting:** the snake is the only light in a
   dark arena. Its equal-width body glows (warm orange, cyan during Speed),
   the board around it is lit, and every obstacle and fruit casts a soft

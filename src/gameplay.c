@@ -58,9 +58,10 @@ bool GameplayStartRound(Game *game)
     SpawnObstacles(&game->map, &game->snake, SpawnObstacleCount(&game->map, 1));
     SpawnFood(&game->map, &game->snake);
 
-    /* Music starts with a count-in bar; the snake waits for it. */
+    /* Music starts with a count-in bar; the snake waits for it.
+     * The Infinite Version has its own song. */
     RhythmReset(&game->rhythm, BASE_BPM);
-    AudioMusicStart(&game->audio, BASE_BPM);
+    AudioMusicStart(&game->audio, game->infinite ? SONG_INFINITE : SONG_NORMAL, BASE_BPM);
 
     game->screen = SCREEN_PLAYING;
     return true;

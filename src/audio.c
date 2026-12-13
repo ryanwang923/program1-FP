@@ -1,13 +1,16 @@
 /*
  * audio.c - Real-time music synthesizer and sound effects (see audio.h).
  *
- * The song: an 8-bar count-in-plus-loop in A minor.
+ * Two songs, both a count-in bar followed by a 4-bar loop:
  *   bar 0         count-in: a click on every beat ("1, 2, 3, 4")
- *   bars 1, 2, ...  4-bar loop over the chords Am - F - C - G with
- *                 kick on every beat, snare on beats 2 and 4, hi-hats on
- *                 every 8th note, a syncopated bass and an arpeggio.
- * The kick drum always lands exactly on the beat, so it is the sound
- * the player should tap along with.
+ *   SONG_NORMAL   A minor, Am - F - C - G: snare on beats 2 and 4,
+ *                 hi-hats on every 8th note, a syncopated bass and an
+ *                 arpeggio (square-wave lead).
+ *   SONG_INFINITE D minor, Dm - Bb - C - A: rolling 8th-note octave bass,
+ *                 16th-note hi-hats and arpeggio (thin pulse-wave lead),
+ *                 used by the Infinite Version.
+ * In both songs the kick drum lands exactly on every beat, so it is the
+ * sound the player should tap along with.
  *
  * AI disclosure: initial version drafted with Claude (Anthropic).
  * Checked by: listening to the desktop and web builds, checking that
@@ -59,9 +62,10 @@ static float StepPhase(Voice *v)
 
 /* ---------- Music ---------- */
 
-/* Called whenever the music reaches a new 16th note.
+/* Normal song (A minor): one 16th-note step of the 4-bar loop.
+ * `bar` = which chord (0..3), `pos` = 16th note inside the bar (0..15).
  * The song data are local constant tables (not global variables). */
-static void TriggerSixteenth(Audio *a, long s)
+static void NormalSongStep(Audio *a, int bar, int pos)
 {
     /* MIDI note numbers. 69 = A4 = 440 Hz; +12 = one octave higher. */
     const int chordRoots[CHORD_COUNT] = { 45, 41, 48, 43 };      /* A2 F2 C3 G2 */
@@ -74,23 +78,6 @@ static void TriggerSixteenth(Audio *a, long s)
     /* 16th-note positions (0..15 in a bar) where the bass plays. */
     const bool bassPattern[16] = { 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0 };
 
-    /* Count-in bar: a click on each of the 4 beats, higher on the last one. */
-    if (s < COUNT_IN_BEATS * 4) {
-        if (s % 4 == 0) {
-            TriggerNote(&a->lead, NoteToFreq(s == (COUNT_IN_BEATS - 1) * 4 ? 93 : 81));
-            a->hat.env = 1.0f;
-        }
-        return;
-    }
-
-    long step = (s - COUNT_IN_BEATS * 4) % (CHORD_COUNT * 16);
-    int bar = (int)(step / 16);     /* which chord */
-    int pos = (int)(step % 16);     /* 16th note inside the bar */
-
-    if (pos % 4 == 0) {             /* every beat */
-        a->kick.env = 1.0f;
-        a->kickPitch = 1.0f;
-    }
     if (pos == 4 || pos == 12) {    /* beats 2 and 4 */
         TriggerNote(&a->snare, 190.0f);
     }
@@ -105,6 +92,65 @@ static void TriggerSixteenth(Audio *a, long s)
         int tone = chordTones[bar][(pos / 2) % 4];
         TriggerNote(&a->lead, NoteToFreq(tone));
     }
+}
+
+/* Infinite Version song (D minor, Dm - Bb - C - A): faster-feeling and
+ * more driving than the normal song, so the endless mode sounds different.
+ *   - bass on every 8th note, jumping between low and high octave
+ *   - hi-hat on every 16th note, open-sounding on the off-beats
+ *   - snare on beats 2 and 4 plus a pickup hit at the end of each bar
+ *   - a thin pulse-wave lead playing an up-and-down arpeggio on 16ths */
+static void InfiniteSongStep(Audio *a, int bar, int pos)
+{
+    const int chordRoots[CHORD_COUNT] = { 38, 46, 48, 45 };      /* D2 Bb2 C3 A2 */
+    const int chordTones[CHORD_COUNT][4] = {
+        { 74, 77, 81, 86 },     /* D minor:  D F A D */
+        { 70, 74, 77, 82 },     /* Bb major: Bb D F Bb */
+        { 72, 76, 79, 84 },     /* C major:  C E G C */
+        { 69, 73, 76, 81 },     /* A major:  A C# E A (pulls back to Dm) */
+    };
+    /* Order in which the arpeggio walks through the 4 chord tones. */
+    const int arpOrder[8] = { 0, 1, 2, 3, 2, 1, 2, 3 };
+
+    if (pos == 4 || pos == 12 || pos == 15) {   /* beats 2, 4 and a pickup */
+        TriggerNote(&a->snare, 210.0f);
+        if (pos == 15) a->snare.env = 0.5f;     /* pickup is quieter */
+    }
+    a->hat.env = (pos % 4 == 2) ? 1.0f : 0.35f;
+    if (pos % 2 == 0) {
+        int octaveUp = (pos % 4 == 2) ? 12 : 0; /* off-beat 8ths jump up */
+        TriggerNote(&a->bass, NoteToFreq(chordRoots[bar] + octaveUp));
+    }
+    if (pos % 2 == 1) {
+        TriggerNote(&a->lead, NoteToFreq(chordTones[bar][arpOrder[pos / 2]]));
+    } else {
+        TriggerNote(&a->lead, NoteToFreq(chordTones[bar][arpOrder[(pos / 2 + 4) % 8]] - 12));
+    }
+}
+
+/* Called whenever the music reaches a new 16th note. */
+static void TriggerSixteenth(Audio *a, long s)
+{
+    /* Count-in bar: a click on each of the 4 beats, higher on the last one. */
+    if (s < COUNT_IN_BEATS * 4) {
+        if (s % 4 == 0) {
+            TriggerNote(&a->lead, NoteToFreq(s == (COUNT_IN_BEATS - 1) * 4 ? 93 : 81));
+            a->hat.env = 1.0f;
+        }
+        return;
+    }
+
+    long step = (s - COUNT_IN_BEATS * 4) % (CHORD_COUNT * 16);
+    int bar = (int)(step / 16);     /* which chord */
+    int pos = (int)(step % 16);     /* 16th note inside the bar */
+
+    /* Both songs: the kick lands exactly on every beat (the tap cue). */
+    if (pos % 4 == 0) {
+        a->kick.env = 1.0f;
+        a->kickPitch = 1.0f;
+    }
+    if (a->song == SONG_INFINITE) InfiniteSongStep(a, bar, pos);
+    else                          NormalSongStep(a, bar, pos);
 }
 
 /* Computes one sample of the mix, in the range [-1, 1]. */
@@ -130,8 +176,10 @@ static float SynthSample(Audio *a)
     float bass = (4.0f * fabsf(p - 0.5f) - 1.0f) * a->bass.env;
     a->bass.env *= a->bass.decay;
 
-    /* Lead: soft square wave (two-level pulse). */
-    float lead = (StepPhase(&a->lead) < 0.5f ? 1.0f : -1.0f) * a->lead.env;
+    /* Lead: pulse wave. The normal song uses a square (50% "duty"), the
+     * Infinite song a thinner, buzzier 25% pulse. */
+    float duty = (a->song == SONG_INFINITE) ? 0.25f : 0.5f;
+    float lead = (StepPhase(&a->lead) < duty ? 1.0f : -1.0f) * a->lead.env;
     a->lead.env *= a->lead.decay;
 
     float mix = kick * 0.90f + snare * 0.35f + hat * 0.12f + bass * 0.45f + lead * 0.10f;
@@ -229,16 +277,18 @@ static Sound BuildSfx(SfxId id)
             used = 0.30f;
             break;
         case SFX_TAP_PERFECT:
-            /* Like a rim-shot / clave: a click of noise and a short high tone. */
-            AddTone(mix, frames, 0.0f, 0.015f, 0, 0, 0.18f, WAVE_NOISE);
-            AddTone(mix, frames, 0.0f, 0.05f, 2400, 2200, 0.16f, WAVE_SINE);
-            used = 0.05f;
+            /* Like a low clave / tom tick: a click of noise and a short
+             * mid tone (around C5) with a little body underneath. */
+            AddTone(mix, frames, 0.0f, 0.012f, 0, 0, 0.14f, WAVE_NOISE);
+            AddTone(mix, frames, 0.0f, 0.07f, 560, 500, 0.22f, WAVE_SINE);
+            AddTone(mix, frames, 0.0f, 0.06f, 280, 250, 0.10f, WAVE_SINE);
+            used = 0.07f;
             break;
         case SFX_TAP_GOOD:
-            /* Softer and lower, like a wood block. */
-            AddTone(mix, frames, 0.0f, 0.01f, 0, 0, 0.10f, WAVE_NOISE);
-            AddTone(mix, frames, 0.0f, 0.045f, 1300, 1150, 0.12f, WAVE_SINE);
-            used = 0.045f;
+            /* Softer and lower, like a wooden knock. */
+            AddTone(mix, frames, 0.0f, 0.008f, 0, 0, 0.08f, WAVE_NOISE);
+            AddTone(mix, frames, 0.0f, 0.06f, 380, 330, 0.18f, WAVE_SINE);
+            used = 0.06f;
             break;
         case SFX_LEVEL_UP: {
             const float notes[4] = { 440, 554, 659, 880 };
@@ -325,8 +375,9 @@ void AudioClose(Audio *audio)
     audio->ready = false;
 }
 
-void AudioMusicStart(Audio *audio, float bpm)
+void AudioMusicStart(Audio *audio, SongId song, float bpm)
 {
+    audio->song = song;
     audio->bpm = bpm;
     audio->beatPos = 0.0;
     audio->sixteenth = -1;

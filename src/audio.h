@@ -49,8 +49,15 @@ typedef enum {
     SFX_COUNT
 } SfxId;
 
+/* Which song the synthesizer plays. Both keep the kick on every beat. */
+typedef enum {
+    SONG_NORMAL = 0,    /* A minor, relaxed: normal game */
+    SONG_INFINITE       /* D minor, driving 16th-note groove: Infinite Version */
+} SongId;
+
 typedef struct {
     bool ready;             /* audio device opened successfully */
+    SongId song;            /* song chosen by AudioMusicStart */
     AudioStream stream;     /* raylib stream the music is written into */
     short *buffer;          /* AUDIO_BUFFER_FRAMES samples, malloc'd */
     bool playing;           /* music running (not stopped) */
@@ -76,8 +83,8 @@ typedef struct {
 void AudioInit(Audio *audio);
 void AudioClose(Audio *audio);
 
-/* Starts the music from beat 0 (the count-in bar) at `bpm`. */
-void AudioMusicStart(Audio *audio, float bpm);
+/* Starts `song` from beat 0 (the count-in bar) at `bpm`. */
+void AudioMusicStart(Audio *audio, SongId song, float bpm);
 void AudioMusicStop(Audio *audio);
 void AudioMusicSetPaused(Audio *audio, bool paused);
 void AudioMusicSetBpm(Audio *audio, float bpm);

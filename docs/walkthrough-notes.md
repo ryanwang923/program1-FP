@@ -68,7 +68,9 @@ Show each rule in code and then in the game:
 ## 6:00 – 8:30 Advanced part (15 %)
 - **Synthesizer** — `audio.c`: `AudioUpdate` refills the stream when a buffer
   was played; `GenerateMusic` computes samples and counts **beats**;
-  `TriggerSixteenth` is the drum / bass / arpeggio pattern.
+  `TriggerSixteenth` plays the kick on every beat, then calls
+  `NormalSongStep` or `InfiniteSongStep` (chosen by `audio->song`, set in
+  `AudioMusicStart`) for the snare / hi-hat / bass / arpeggio pattern.
 - **Beat clock** — `rhythm.c` → `RhythmUpdateClock`: follows the music position
   and smooths it; falls back to a timer if the browser blocks audio.
 - **Scheduler** — `gameplay.c` → `RunStepScheduler`: turns the beat clock into
