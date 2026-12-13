@@ -27,4 +27,8 @@
 #define BOARD_MARGIN   40       /* empty space (pixels) around the board */
 #define HUD_HEIGHT     60       /* space reserved at the top for score etc. */
 
+/* ---------- Snake ---------- */
+#define SNAKE_START_LENGTH  3     /* segments at the start of a round (must fit in a 5-wide map) */
+#define SNAKE_STEP_SECONDS  0.15f /* seconds between two steps (temporary: will follow the music beat) */
+
 #endif /* CONFIG_H */

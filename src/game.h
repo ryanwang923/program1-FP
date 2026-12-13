@@ -13,16 +13,20 @@
 #include <stdbool.h>
 #include "raylib.h"
 #include "map.h"
+#include "snake.h"
 
 /* Which screen the game is currently showing. More screens
- * (map size input, game over, ...) are added in later steps. */
+ * (map size input, win, ...) are added in later steps. */
 typedef enum {
-    SCREEN_PLAYING = 0
+    SCREEN_PLAYING = 0,
+    SCREEN_GAME_OVER
 } GameScreen;
 
 typedef struct {
     GameScreen screen;  /* current screen */
     Map map;            /* the grid (cells allocated with malloc) */
+    Snake snake;        /* the snake (body allocated with malloc) */
+    float stepTimer;    /* seconds since the snake's last step */
     int cellSize;       /* size of one grid cell in pixels */
     Vector2 boardOrigin;/* top-left pixel of the board on screen */
 } Game;
