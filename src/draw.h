@@ -14,6 +14,9 @@
  * centers the board. Call whenever the map size changes. */
 void DrawComputeLayout(Game *game);
 
+/* Pixel centre of a grid cell (used to place particle effects). */
+Vector2 DrawCellCenter(const Game *game, GridPos cell);
+
 /* Draws the board with everything on it plus the HUD. */
 void DrawPlayfield(const Game *game);
 

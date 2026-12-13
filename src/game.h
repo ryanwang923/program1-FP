@@ -14,6 +14,7 @@
  *   audio.c     real-time music synthesizer + sound effects
  *   rhythm.c    beat clock and timing judgement
  *   booster.c   Speed Booster, Size Reducer, Extra Life
+ *   effects.c   particles and screen shake
  *
  * AI disclosure: initial version drafted with Claude (Anthropic).
  * Checked by: compiling for desktop and web and running both builds.
@@ -28,6 +29,7 @@
 #include "audio.h"
 #include "rhythm.h"
 #include "booster.h"
+#include "effects.h"
 
 /* Which screen the game is currently showing. */
 typedef enum {
@@ -55,6 +57,7 @@ typedef struct {
     Audio audio;        /* music synthesizer and sound effects */
     Rhythm rhythm;      /* beat clock, judgement, combo */
     Boosters boosters;  /* active booster effects and extra lives */
+    Effects fx;         /* particles and screen shake */
 
     /* Menus */
     MapInput mapInput;  /* map size input screen */
@@ -71,6 +74,9 @@ typedef struct {
     Judgement lastJudgement;   /* last PERFECT / GOOD / MISS, for display */
     double lastJudgementBeat;
     long lastHalfBeat;  /* last half-beat the step scheduler handled */
+    double lastStepBeat;    /* beat of the last snake step (for smooth movement) */
+    float lastStepDuration; /* beats per step at that time: 1, or 0.5 with speed */
+    bool lastStepGrew;      /* the last step ate food (the tail did not move) */
 
     /* Layout, recomputed whenever the map size changes */
     int cellSize;       /* size of one grid cell in pixels */

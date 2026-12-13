@@ -8,6 +8,7 @@
 #include "config.h"
 #include "spawn.h"
 #include "booster.h"
+#include "draw.h"
 
 #include <math.h>
 
@@ -39,6 +40,10 @@ bool GameplayStartRound(Game *game)
     game->level = 1;
     game->lastJudgement = JUDGE_NONE;
     game->lastHalfBeat = -1000;   /* nothing handled yet */
+    game->lastStepBeat = -1000.0; /* no step yet: draw the snake at rest */
+    game->lastStepDuration = 1.0f;
+    game->lastStepGrew = false;
+    EffectsReset(&game->fx);
     BoostersReset(&game->boosters);
 
     /* Obstacles first, then food, so food never lands on an obstacle. */
@@ -60,6 +65,9 @@ static void EndRound(Game *game, bool won)
 {
     AudioMusicStop(&game->audio);
     AudioPlaySfx(&game->audio, won ? SFX_WIN : SFX_CRASH);
+    Vector2 head = DrawCellCenter(game, SnakeSegment(&game->snake, 0));
+    EffectsBurst(&game->fx, head, won ? GOLD : RED, 80, won ? 380.0f : 300.0f);
+    EffectsShake(&game->fx, won ? SHAKE_EAT : SHAKE_CRASH);
     game->screen = won ? SCREEN_WIN : SCREEN_GAME_OVER;
 }
 
@@ -76,6 +84,8 @@ static void JudgeTap(Game *game)
     if (j == JUDGE_PERFECT) {
         game->score += SCORE_PERFECT * multiplier;
         AudioPlaySfx(&game->audio, SFX_PERFECT);
+        EffectsBurst(&game->fx, DrawCellCenter(game, SnakeSegment(&game->snake, 0)),
+                     GOLD, 6, 120.0f);
     } else if (j == JUDGE_GOOD) {
         game->score += SCORE_GOOD * multiplier;
     }
@@ -140,6 +150,7 @@ static void LevelUp(Game *game)
     AudioMusicSetBpm(&game->audio, bpm);
     SpawnObstacles(&game->map, &game->snake, LEVEL_UP_OBSTACLES);
     game->levelUpBeat = game->rhythm.beat;
+    EffectsShake(&game->fx, SHAKE_LEVEL_UP);
     AudioPlaySfx(&game->audio, SFX_LEVEL_UP);
 }
 
@@ -151,6 +162,9 @@ static void EatFood(Game *game, GridPos cell)
     game->foodEaten++;
     game->score += SCORE_FOOD * RhythmMultiplier(&game->rhythm);
     AudioPlaySfx(&game->audio, isBooster ? SFX_BOOSTER : SFX_EAT);
+    Vector2 where = DrawCellCenter(game, cell);
+    EffectsBurst(&game->fx, where, isBooster ? GOLD : RED, isBooster ? 40 : 18, isBooster ? 320.0f : 200.0f);
+    EffectsShake(&game->fx, isBooster ? SHAKE_BOOSTER : SHAKE_EAT);
 
     if (isBooster) {
         /* The booster TYPE is decided now, with rand(). */
@@ -180,6 +194,9 @@ static void HandleCollision(Game *game, long halfBeat)
         b->extraLives--;
         b->freezeUntilHalfBeat = halfBeat + EXTRA_LIFE_FREEZE_BEATS * 2;
         AudioPlaySfx(&game->audio, SFX_LIFE_LOST);
+        EffectsShake(&game->fx, SHAKE_CRASH);
+        EffectsBurst(&game->fx, DrawCellCenter(game, SnakeSegment(&game->snake, 0)),
+                     PINK, 30, 220.0f);
         return;
     }
     EndRound(game, false);
@@ -198,6 +215,11 @@ static void SnakeStep(Game *game, long halfBeat)
 
     bool eating = IsFoodCell(MapGet(&game->map, next.x, next.y));
     SnakeAdvance(&game->snake, eating);   /* grow by one segment when eating */
+
+    /* Remember the step for the smooth-movement animation. */
+    game->lastStepBeat = game->rhythm.beat;
+    game->lastStepDuration = BoosterSpeedActive(&game->boosters, halfBeat / 2.0) ? 0.5f : 1.0f;
+    game->lastStepGrew = eating;
     if (eating) {
         EatFood(game, next);
     }

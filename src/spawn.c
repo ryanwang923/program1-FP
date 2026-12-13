@@ -87,6 +87,11 @@ int SpawnObstacles(Map *map, const Snake *snake, int count)
         if (distance <= OBSTACLE_SAFE_DISTANCE) {
             continue;
         }
+        /* Also keep the head's whole row free, so the path straight
+         * ahead is never blocked right after the round starts. */
+        if (p.y == head.y) {
+            continue;
+        }
 
         /* Try it; undo if it cuts the map into pieces. */
         MapSet(map, p.x, p.y, CELL_OBSTACLE);

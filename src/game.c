@@ -87,6 +87,7 @@ void GameRunFrame(void *arg)
     Game *game = (Game *)arg;
     AudioUpdate(&game->audio);  /* keep the music buffers filled */
     GameUpdate(game);
+    EffectsUpdate(&game->fx, GetFrameTime());
     GameDraw(game);
 }
 

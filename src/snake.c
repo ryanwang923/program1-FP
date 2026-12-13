@@ -50,6 +50,12 @@ bool SnakeCreate(Snake *snake, int capacity, GridPos start, int length, Directio
         snake->body[i].x = start.x - step.x * behind;
         snake->body[i].y = start.y - step.y * behind;
     }
+    /* The unused part of the buffer would contain random memory. Fill it
+     * with the tail position, so reading "the cell behind the tail"
+     * (used by the smooth-movement animation) is always a sane value. */
+    for (int i = length; i < capacity; i++) {
+        snake->body[i] = snake->body[0];
+    }
     snake->head = length - 1;
     return true;
 }

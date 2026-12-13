@@ -86,6 +86,12 @@
 #define MAX_EXTRA_LIVES          3  /* most lives the player can hold */
 #define EXTRA_LIFE_FREEZE_BEATS  2  /* beats the snake waits after a life is used */
 
+/* ---------- Screen shake strength (pixels) ---------- */
+#define SHAKE_EAT       4.0f
+#define SHAKE_BOOSTER   8.0f
+#define SHAKE_LEVEL_UP  6.0f
+#define SHAKE_CRASH     16.0f
+
 /* ---------- Obstacles ---------- */
 #define OBSTACLE_PERCENT        4 /* % of map cells that start as obstacles (5 x 5 -> 1) */
 #define OBSTACLE_SAFE_DISTANCE  3 /* no obstacle this close (in cells) to the snake's head */

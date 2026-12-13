@@ -30,6 +30,8 @@ static void TestSnakeMovesAndGrows(int *failures)
     Snake s = { 0 };
     CHECK(failures, SnakeCreate(&s, 25, (GridPos){ 2, 2 }, 3, DIR_RIGHT));
     CHECK(failures, SnakeSegment(&s, 0).x == 2 && SnakeSegment(&s, 2).x == 0);
+    /* The slot behind the tail is initialised (used by the animation). */
+    CHECK(failures, SnakeSegment(&s, 3).x == 0 && SnakeSegment(&s, 3).y == 2);
 
     SnakeAdvance(&s, false);
     CHECK(failures, s.length == 3);
@@ -137,7 +139,7 @@ static void TestObstaclePlacement(int *failures)
         for (int y = 0; y < m.height; y++) {
             for (int x = 0; x < m.width; x++) {
                 if (MapGet(&m, x, y) == CELL_OBSTACLE &&
-                    abs(x - 6) + abs(y - 5) <= OBSTACLE_SAFE_DISTANCE) tooClose++;
+                    (abs(x - 6) + abs(y - 5) <= OBSTACLE_SAFE_DISTANCE || y == 5)) tooClose++;
             }
         }
         if (!MapIsConnected(&m)) disconnected++;

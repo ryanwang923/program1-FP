@@ -19,6 +19,8 @@
 #define COLOR_OBSTACLE    (Color){ 95, 100, 125, 255 }
 #define COLOR_OBSTACLE_HI (Color){ 135, 140, 165, 255 }
 #define COLOR_LABEL       (Color){ 150, 160, 180, 255 }
+#define COLOR_SPEED       (Color){ 120, 230, 255, 255 }
+#define COLOR_SPEED_BODY  (Color){ 60, 170, 230, 255 }
 
 void DrawComputeLayout(Game *game)
 {
@@ -43,10 +45,20 @@ static Vector2 CellToScreen(const Game *game, float x, float y)
                       game->boardOrigin.y + y * game->cellSize };
 }
 
-/* Checkerboard background plus the static content of each cell. */
+Vector2 DrawCellCenter(const Game *game, GridPos cell)
+{
+    Vector2 p = CellToScreen(game, (float)cell.x, (float)cell.y);
+    return (Vector2){ p.x + game->cellSize / 2.0f, p.y + game->cellSize / 2.0f };
+}
+
+/* Checkerboard background plus the static content of each cell.
+ * Food pulses with the beat; booster food spins. */
 static void DrawBoard(const Game *game)
 {
     float cs = (float)game->cellSize;
+    float pulse = RhythmPulse(&game->rhythm);
+    float spin = (float)fmod(game->rhythm.beat * 90.0, 360.0);    /* 90 degrees per beat */
+
     for (int y = 0; y < game->map.height; y++) {
         for (int x = 0; x < game->map.width; x++) {
             Vector2 p = CellToScreen(game, (float)x, (float)y);
@@ -56,10 +68,12 @@ static void DrawBoard(const Game *game)
             Vector2 center = { p.x + cs / 2, p.y + cs / 2 };
             switch (MapGet(&game->map, x, y)) {
                 case CELL_FOOD:
-                    DrawCircleV(center, cs * 0.32f, COLOR_FOOD);
+                    DrawCircleV(center, cs * (0.30f + 0.08f * pulse), Fade(COLOR_FOOD, 0.25f));
+                    DrawCircleV(center, cs * (0.24f + 0.06f * pulse), COLOR_FOOD);
                     break;
                 case CELL_BOOSTER_FOOD:
-                    DrawPoly(center, 4, cs * 0.40f, 45.0f, COLOR_BOOSTER);
+                    DrawPoly(center, 4, cs * (0.48f + 0.08f * pulse), spin, Fade(COLOR_BOOSTER, 0.3f));
+                    DrawPoly(center, 4, cs * 0.36f, spin, COLOR_BOOSTER);
                     break;
                 case CELL_OBSTACLE: {
                     Rectangle r = { p.x + 1, p.y + 1, cs - 2, cs - 2 };
@@ -74,7 +88,48 @@ static void DrawBoard(const Game *game)
     }
 }
 
-/* Draws every segment, tail first, so the head is drawn on top. */
+/* Smooth movement: how far (0..1) the snake is between its previous
+ * cells and its current cells. The snake really moves one whole cell
+ * per step; this only animates the slide during the first half of the
+ * step, with an ease-out curve (fast start, soft stop). */
+static float StepProgress(const Game *game)
+{
+    float duration = game->lastStepDuration * 0.5f;      /* in beats */
+    float t = (float)(game->rhythm.beat - game->lastStepBeat) / duration;
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    float inv = 1.0f - t;
+    return 1.0f - inv * inv * inv;
+}
+
+/* Where segment i was BEFORE the last step. Thanks to the ring buffer
+ * this is simply the next segment towards the tail (i + 1); for the tail
+ * it is the slot just behind it, unless the snake grew (then the tail
+ * did not move). */
+static GridPos PreviousCell(const Game *game, int i)
+{
+    const Snake *s = &game->snake;
+    bool isTail = (i == s->length - 1);
+    if (isTail && (game->lastStepGrew || s->length >= s->capacity)) {
+        return SnakeSegment(s, i);
+    }
+    return SnakeSegment(s, i + 1);
+}
+
+/* Interpolated pixel centre of segment i. */
+static Vector2 SegmentCenter(const Game *game, int i, float progress)
+{
+    GridPos now = SnakeSegment(&game->snake, i);
+    GridPos before = PreviousCell(game, i);
+    float x = before.x * (1.0f - progress) + now.x * progress;
+    float y = before.y * (1.0f - progress) + now.y * progress;
+    Vector2 p = CellToScreen(game, x, y);
+    return (Vector2){ p.x + game->cellSize / 2.0f, p.y + game->cellSize / 2.0f };
+}
+
+/* Draws the snake as a smooth tube: thick lines between the segment
+ * centres, a circle on each joint, and a head with eyes that looks in
+ * the moving direction. */
 static void DrawSnake(const Game *game)
 {
     /* Blink while frozen after using an extra life. */
@@ -82,16 +137,49 @@ static void DrawSnake(const Game *game)
     if (frozen && ((int)(GetTime() * 10) % 2 == 0)) {
         return;
     }
-    int gap = game->cellSize / 10;  /* small gap so segments look separate */
-    for (int i = game->snake.length - 1; i >= 0; i--) {
-        GridPos s = SnakeSegment(&game->snake, i);
-        Vector2 p = CellToScreen(game, (float)s.x, (float)s.y);
-        Color c = (i == 0) ? COLOR_SNAKE_HEAD : COLOR_SNAKE_BODY;
-        DrawRectangle((int)p.x + gap, (int)p.y + gap,
-                      game->cellSize - 2 * gap, game->cellSize - 2 * gap, c);
+
+    const Snake *s = &game->snake;
+    float cs = (float)game->cellSize;
+    float progress = StepProgress(game);
+    bool speed = BoosterSpeedActive(&game->boosters, game->rhythm.beat);
+    Color headColor = speed ? COLOR_SPEED : COLOR_SNAKE_HEAD;
+    Color bodyColor = speed ? COLOR_SPEED_BODY : COLOR_SNAKE_BODY;
+    float thickness = cs * 0.72f;
+
+    /* Body, tail first so the head ends up on top. Segments get slightly
+     * darker towards the tail. */
+    for (int i = s->length - 1; i >= 1; i--) {
+        Vector2 a = SegmentCenter(game, i, progress);
+        Vector2 b = SegmentCenter(game, i - 1, progress);
+        float shade = 1.0f - 0.45f * (float)i / (float)s->length;
+        Color c = ColorBrightness(bodyColor, shade - 1.0f);
+        DrawLineEx(a, b, thickness, c);
+        DrawCircleV(a, thickness / 2.0f, c);
+    }
+
+    /* Head: grows a little on every beat. */
+    Vector2 head = SegmentCenter(game, 0, progress);
+    float size = cs * (0.86f + 0.14f * RhythmPulse(&game->rhythm));
+    Rectangle hr = { head.x - size / 2, head.y - size / 2, size, size };
+    DrawRectangleRounded(hr, 0.45f, 6, headColor);
+
+    /* Eyes, placed towards the moving direction. */
+    Vector2 fwd = { 0, 0 };
+    switch (s->dir) {
+        case DIR_UP:    fwd = (Vector2){ 0, -1 }; break;
+        case DIR_DOWN:  fwd = (Vector2){ 0, 1 };  break;
+        case DIR_LEFT:  fwd = (Vector2){ -1, 0 }; break;
+        case DIR_RIGHT: fwd = (Vector2){ 1, 0 };  break;
+    }
+    Vector2 side = { -fwd.y, fwd.x };
+    for (int e = -1; e <= 1; e += 2) {
+        Vector2 eye = { head.x + fwd.x * cs * 0.18f + side.x * cs * 0.2f * e,
+                        head.y + fwd.y * cs * 0.18f + side.y * cs * 0.2f * e };
+        DrawCircleV(eye, cs * 0.11f, RAYWHITE);
+        DrawCircleV((Vector2){ eye.x + fwd.x * cs * 0.04f, eye.y + fwd.y * cs * 0.04f },
+                    cs * 0.055f, BLACK);
     }
 }
-
 /* A small heart made of two circles and a triangle. */
 static void DrawHeart(float x, float y, float size, Color color)
 {
@@ -236,9 +324,19 @@ static void DrawCountIn(const Game *game)
 
 void DrawPlayfield(const Game *game)
 {
+    /* The board, snake and particles are drawn through a 2D camera whose
+     * offset is the current screen-shake offset; the HUD is not shaken. */
+    Camera2D camera = { 0 };
+    camera.offset = game->fx.shakeOffset;
+    camera.zoom = 1.0f;
+
+    BeginMode2D(camera);
     DrawBeatFrame(game);
     DrawBoard(game);
     DrawSnake(game);
+    EffectsDraw(&game->fx);
+    EndMode2D();
+
     DrawHud(game);
     DrawBeatBar(game);
     if (game->screen == SCREEN_PLAYING) {
