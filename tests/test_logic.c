@@ -1,0 +1,123 @@
+/*
+ * test_logic.c - Automated checks of the game rules that do not need a window.
+ *
+ * Build and run:  mingw32-make test
+ * Each CHECK prints a line; the program returns 1 if any check fails.
+ *
+ * AI disclosure: drafted with Claude (Anthropic); every test was run and
+ * the expected values were verified by hand.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "../src/config.h"
+#include "../src/map.h"
+#include "../src/snake.h"
+#include "../src/spawn.h"
+
+/* Counts failures without any global variable: the counter is passed in. */
+#define CHECK(failures, cond)                                              \
+    do {                                                                   \
+        if (cond) { printf("  ok   %s\n", #cond); }                        \
+        else      { printf("  FAIL %s (line %d)\n", #cond, __LINE__); (*(failures))++; } \
+    } while (0)
+
+static void TestSnakeMovesAndGrows(int *failures)
+{
+    printf("Snake movement and growth\n");
+    Snake s = { 0 };
+    CHECK(failures, SnakeCreate(&s, 25, (GridPos){ 2, 2 }, 3, DIR_RIGHT));
+    CHECK(failures, SnakeSegment(&s, 0).x == 2 && SnakeSegment(&s, 2).x == 0);
+
+    SnakeAdvance(&s, false);
+    CHECK(failures, s.length == 3);
+    CHECK(failures, SnakeSegment(&s, 0).x == 3);
+
+    SnakeAdvance(&s, true);
+    CHECK(failures, s.length == 4);
+    CHECK(failures, SnakeSegment(&s, 0).x == 4 && SnakeSegment(&s, 3).x == 1);
+    SnakeDestroy(&s);
+    CHECK(failures, s.body == NULL);
+}
+
+static void TestReverseIsIgnored(int *failures)
+{
+    printf("180-degree reversal is ignored\n");
+    Snake s = { 0 };
+    SnakeCreate(&s, 25, (GridPos){ 2, 2 }, 3, DIR_RIGHT);
+    SnakeSetDirection(&s, DIR_LEFT);
+    CHECK(failures, s.nextDir == DIR_RIGHT);
+    SnakeSetDirection(&s, DIR_UP);
+    CHECK(failures, s.nextDir == DIR_UP);
+    /* Quick UP then LEFT before moving must not reverse either. */
+    SnakeSetDirection(&s, DIR_LEFT);
+    CHECK(failures, s.nextDir == DIR_UP);
+    SnakeDestroy(&s);
+}
+
+static void TestRingBufferWraps(int *failures)
+{
+    printf("Ring buffer wraps around\n");
+    Snake s = { 0 };
+    SnakeCreate(&s, 6, (GridPos){ 2, 0 }, 3, DIR_RIGHT);
+    for (int i = 0; i < 10; i++) SnakeAdvance(&s, false);
+    CHECK(failures, SnakeSegment(&s, 0).x == 12);
+    CHECK(failures, SnakeSegment(&s, 2).x == 10);
+    SnakeDestroy(&s);
+}
+
+static void TestSelfCollision(int *failures)
+{
+    printf("Self collision (tail rule)\n");
+    Snake s = { 0 };
+    /* Build a 4-long snake that curls: head (1,1), body (2,1),(2,2),(1,2) */
+    SnakeCreate(&s, 25, (GridPos){ 1, 2 }, 1, DIR_RIGHT);
+    SnakeAdvance(&s, true);                                   /* (2,2) */
+    SnakeSetDirection(&s, DIR_UP);    SnakeAdvance(&s, true); /* (2,1) */
+    SnakeSetDirection(&s, DIR_LEFT);  SnakeAdvance(&s, true); /* (1,1) */
+    CHECK(failures, s.length == 4);
+    /* Moving down to (1,2) = the tail cell. */
+    GridPos tail = SnakeSegment(&s, 3);
+    CHECK(failures, tail.x == 1 && tail.y == 2);
+    CHECK(failures, !SnakeOccupies(&s, tail, true));   /* tail leaves: legal   */
+    CHECK(failures, SnakeOccupies(&s, tail, false));   /* tail stays: collision */
+    SnakeDestroy(&s);
+}
+
+static void TestSpawnNeverOnSnake(int *failures)
+{
+    printf("Food never spawns on the snake or other objects\n");
+    Map m = { 0 };
+    Snake s = { 0 };
+    MapCreate(&m, 5, 5);
+    SnakeCreate(&s, 25, (GridPos){ 4, 0 }, 5, DIR_RIGHT);   /* whole top row */
+    int bad = 0;
+    for (int i = 0; i < 2000; i++) {
+        GridPos p;
+        if (!SpawnFindFreeCell(&m, &s, &p) || p.y == 0) bad++;
+    }
+    CHECK(failures, bad == 0);
+
+    /* Fill every free cell: then there must be no free cell left. */
+    for (int y = 1; y < 5; y++)
+        for (int x = 0; x < 5; x++) MapSet(&m, x, y, CELL_OBSTACLE);
+    GridPos p;
+    CHECK(failures, !SpawnFindFreeCell(&m, &s, &p));
+    SnakeDestroy(&s);
+    MapDestroy(&m);
+}
+
+int main(void)
+{
+    int failures = 0;
+    srand(1234);
+    TestSnakeMovesAndGrows(&failures);
+    TestReverseIsIgnored(&failures);
+    TestRingBufferWraps(&failures);
+    TestSelfCollision(&failures);
+    TestSpawnNeverOnSnake(&failures);
+
+    printf("\n%s (%d failure%s)\n", failures == 0 ? "ALL TESTS PASSED" : "TESTS FAILED",
+           failures, failures == 1 ? "" : "s");
+    return failures == 0 ? 0 : 1;
+}

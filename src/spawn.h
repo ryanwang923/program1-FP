@@ -1,0 +1,26 @@
+/*
+ * spawn.h - Random placement of food on the map using rand().
+ *
+ * AI disclosure: initial version drafted with Claude (Anthropic).
+ * Checked by: compiling with -Wall -Wextra and playing many rounds on
+ * small (5 x 5) and large maps; food never appeared on the snake.
+ */
+#ifndef SPAWN_H
+#define SPAWN_H
+
+#include <stdbool.h>
+#include "map.h"
+#include "snake.h"
+
+/* Picks a random EMPTY cell that the snake does not occupy.
+ * First tries rand() % width / rand() % height a number of times;
+ * if the map is very full it falls back to scanning for a free cell.
+ * Returns false if there is no free cell at all. */
+bool SpawnFindFreeCell(const Map *map, const Snake *snake, GridPos *out);
+
+/* Places one piece of food at a random free cell.
+ * With probability BOOSTER_FOOD_CHANCE % (decided with rand()) it is
+ * booster food instead of normal food. Returns false if the map is full. */
+bool SpawnFood(Map *map, const Snake *snake);
+
+#endif /* SPAWN_H */

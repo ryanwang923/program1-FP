@@ -20,15 +20,25 @@
 /* ---------- Map size limits (assignment: each side must be >= 5) ---------- */
 #define MAP_MIN_SIZE        5   /* smallest allowed width / height  */
 #define MAP_MAX_SIZE        40  /* largest size that still fits the window */
-#define DEFAULT_MAP_WIDTH   20  /* used until the map input screen exists */
+#define DEFAULT_MAP_WIDTH   20  /* pre-filled values on the map input screen */
 #define DEFAULT_MAP_HEIGHT  15
 
 /* ---------- Board layout ---------- */
-#define BOARD_MARGIN   40       /* empty space (pixels) around the board */
-#define HUD_HEIGHT     60       /* space reserved at the top for score etc. */
+#define BOARD_MARGIN   30       /* empty space (pixels) around the board */
+#define HUD_HEIGHT     80       /* space reserved at the top for score etc. */
+#define FOOTER_HEIGHT  50       /* space reserved at the bottom (beat bar) */
 
 /* ---------- Snake ---------- */
 #define SNAKE_START_LENGTH  3     /* segments at the start of a round (must fit in a 5-wide map) */
 #define SNAKE_STEP_SECONDS  0.15f /* seconds between two steps (temporary: will follow the music beat) */
+
+/* ---------- Food and win condition ---------- */
+/* The player wins after eating `target` pieces of food, where
+ * target = (map cells / WIN_CELLS_PER_FOOD), limited to [WIN_FOOD_MIN, WIN_FOOD_MAX].
+ * e.g. 5 x 5 -> 5 food, 10 x 10 -> 6 food, 20 x 15 -> 20 food. */
+#define WIN_CELLS_PER_FOOD  15
+#define WIN_FOOD_MIN        5
+#define WIN_FOOD_MAX        20
+#define BOOSTER_FOOD_CHANCE 30    /* % chance that new food is booster food */
 
 #endif /* CONFIG_H */

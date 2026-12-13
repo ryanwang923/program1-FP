@@ -31,7 +31,16 @@ build:
 run: $(OUT)
 	./$(OUT)
 
+# Automated logic tests (no window needed). Only the modules that do not
+# use raylib are linked in.
+TEST_SRC = tests/test_logic.c src/map.c src/snake.c src/spawn.c
+TEST_OUT = build/test_logic.exe
+
+test: $(TEST_SRC) $(HEADERS) | build
+	$(CC) $(CFLAGS) $(TEST_SRC) -o $(TEST_OUT)
+	./$(TEST_OUT)
+
 clean:
 	-rmdir /s /q build
 
-.PHONY: all run clean
+.PHONY: all run test clean
