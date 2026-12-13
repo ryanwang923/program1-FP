@@ -201,10 +201,17 @@ static Sound BuildSfx(SfxId id)
 
     float used = 0.0f;  /* length of the effect in seconds */
     switch (id) {
-        case SFX_EAT:
-            AddTone(mix, frames, 0.0f, 0.09f, 660, 1320, 0.30f, WAVE_SQUARE);
-            used = 0.09f;
+        case SFX_EAT: {
+            /* "Twinkle": a short "chomp" blip, then three quick high bell
+             * notes going up, with a soft shimmer on top (the star sound). */
+            AddTone(mix, frames, 0.0f, 0.06f, 440, 880, 0.22f, WAVE_SQUARE);
+            const float notes[3] = { 1568, 2093, 2637 };    /* G6, C7, E7 */
+            for (int i = 0; i < 3; i++)
+                AddTone(mix, frames, 0.05f + i * 0.055f, 0.22f, notes[i], notes[i], 0.22f, WAVE_SINE);
+            AddTone(mix, frames, 0.16f, 0.30f, 3136, 3520, 0.08f, WAVE_SINE);
+            used = 0.46f;
             break;
+        }
         case SFX_BOOSTER: {
             const float notes[4] = { 523, 659, 784, 1046 };
             for (int i = 0; i < 4; i++)
@@ -220,10 +227,6 @@ static Sound BuildSfx(SfxId id)
         case SFX_LIFE_LOST:
             AddTone(mix, frames, 0.0f, 0.30f, 520, 180, 0.30f, WAVE_SQUARE);
             used = 0.30f;
-            break;
-        case SFX_PERFECT:
-            AddTone(mix, frames, 0.0f, 0.05f, 1760, 1760, 0.18f, WAVE_SINE);
-            used = 0.05f;
             break;
         case SFX_LEVEL_UP: {
             const float notes[4] = { 440, 554, 659, 880 };

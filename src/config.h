@@ -36,6 +36,7 @@
 /* ---------- Snake ---------- */
 #define SNAKE_START_LENGTH  3     /* segments at the start of a round (must fit in a 5-wide map) */
 #define SNAKE_BODY_WIDTH    0.56f /* body width as a fraction of a cell (same along the whole body) */
+#define MOUTH_BITE_BEATS    0.6f  /* length of the bite animation after eating, in beats */
 
 /* ---------- Music and beat ---------- */
 /* The snake takes ONE step per beat, so BPM is the snake's speed:

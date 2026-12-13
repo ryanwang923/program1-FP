@@ -53,6 +53,7 @@ bool GameplayStartRound(Game *game)
 
     /* Obstacles first, then food, so food never lands on an obstacle. */
     game->levelUpBeat = 0.0;      /* level 1 "starts" at beat 0 (obstacles pop in) */
+    game->eatBeat = -100.0;       /* nothing eaten yet: no bite animation */
     SpawnObstacles(&game->map, &game->snake, SpawnObstacleCount(&game->map, 1));
     SpawnFood(&game->map, &game->snake);
 
@@ -105,10 +106,9 @@ static void JudgeTap(Game *game)
     }
     int multiplier = RhythmMultiplier(&game->rhythm);
     if (j == JUDGE_PERFECT) {
+        /* No extra sound or particles: the music's metronome is the only
+         * sound of a good tap. The PERFECT text and the combo count show it. */
         game->score += SCORE_PERFECT * multiplier;
-        AudioPlaySfx(&game->audio, SFX_PERFECT);
-        EffectsBurst(&game->fx, DrawCellCenter(game, SnakeSegment(&game->snake, 0)),
-                     GOLD, 6, 120.0f);
     } else if (j == JUDGE_GOOD) {
         game->score += SCORE_GOOD * multiplier;
     }
@@ -193,6 +193,7 @@ static void EatFood(Game *game, GridPos cell)
     bool isBooster = (MapGet(&game->map, cell.x, cell.y) == CELL_BOOSTER_FOOD);
     MapSet(&game->map, cell.x, cell.y, CELL_EMPTY);
     game->foodEaten++;
+    game->eatBeat = game->rhythm.beat;     /* starts the bite animation */
     game->score += SCORE_FOOD * RhythmMultiplier(&game->rhythm);
     AudioPlaySfx(&game->audio, isBooster ? SFX_BOOSTER : SFX_EAT);
     Vector2 where = DrawCellCenter(game, cell);

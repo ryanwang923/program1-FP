@@ -268,9 +268,33 @@ static bool SnakeHidden(const Game *game)
     return frozen && ((int)(GetTime() * 10) % 2 == 0);
 }
 
+/* How far the mouth is open (0..1). Every movement of the mouth is a
+ * smooth animation, never a jump:
+ *   - on every beat it opens a little and closes again (a cosine bump
+ *     that starts a quarter beat early and ends a third of a beat late);
+ *   - after eating it takes a big bite (opens wide and closes, half a sine);
+ *   - after a crash it opens wide over a quarter second and stays open. */
+static float SnakeMouthOpen(const Game *game)
+{
+    if (game->screen == SCREEN_GAME_OVER) {
+        float t = (float)(GetTime() - game->roundEndTime) / 0.25f;
+        t = fminf(1.0f, t);
+        return t * t * (3.0f - 2.0f * t);           /* smoothstep 0 -> 1 */
+    }
+    double beat = game->rhythm.beat;
+    float d = (float)(beat - floor(beat + 0.5));    /* -0.5..0.5 from the nearest beat */
+    float w = (d < 0.0f) ? 0.25f : 0.33f;
+    float chew = (fabsf(d) < w) ? 0.5f + 0.5f * cosf(PI * d / w) : 0.0f;
+
+    float sinceEat = (float)(beat - game->eatBeat);
+    float bite = (sinceEat >= 0.0f && sinceEat < MOUTH_BITE_BEATS)
+                     ? sinf(PI * sinceEat / MOUTH_BITE_BEATS) : 0.0f;
+    return fmaxf(0.55f * chew, bite);
+}
+
 /* The snake itself (drawn after the light, because it is the light
  * source): an equal-width glowing body with a hot centre line, and the
- * bearded-dragon head, which opens its mouth on the beat. */
+ * bearded-dragon head with its animated mouth. */
 static void DrawSnake(const Game *game)
 {
     if (SnakeHidden(game)) {
@@ -286,7 +310,7 @@ static void DrawSnake(const Game *game)
 
     float pulse = RhythmPulse(&game->rhythm);
     bool crashed = (game->screen == SCREEN_GAME_OVER);
-    float mouth = crashed ? 1.0f : pulse;       /* "oops!" after a crash */
+    float mouth = SnakeMouthOpen(game);
     bool blink = !crashed && fmod(GetTime(), 3.7) < 0.12;
     SpriteLizardHead(SegmentCenter(game, 0, progress), SnakeForward(game),
                      cs * (1.0f + 0.06f * pulse), mouth, blink);

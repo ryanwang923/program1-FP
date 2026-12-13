@@ -94,8 +94,9 @@ chosen with `rand() % 3`**:
   150 ms (`COLLISION_GRACE_MS`) for a saving turn. Two quick turns are both
   remembered (turn queue). After a crash the hit cell is marked in red and the
   cause is shown.
-- **Synthesized sound effects** for eating, boosters, perfect taps, level-up,
-  lost lives, crashes and winning.
+- **Synthesized sound effects** for eating (a "twinkle" chime with the
+  stars), boosters, level-up, lost lives, crashes and winning. Good taps
+  have no extra sound: the metronome in the music is the rhythm sound.
 - **Glowing snake and dynamic lighting:** the snake is the only light in a
   dark arena. Its equal-width body glows (warm orange, cyan during Speed),
   the board around it is lit, and every obstacle and fruit casts a soft
@@ -103,11 +104,13 @@ chosen with `rand() % 3`**:
   dark.
 - **Bearded-dragon head** (an original drawing made from shapes): orange face,
   beard spikes on the side that joins the body, blinking eyes, and a big
-  "D"-shaped mouth that opens wider on every beat (and after a crash).
-- **How-to-play guide** on the start screen: pictures of the apple, the gem
+  "D"-shaped mouth. Every mouth movement is animated: a small chew on each
+  beat, a big bite after eating, and a slow "oops" opening after a crash.
+- **How-to-play guide** on the start screen and the game-over screen: pictures of the apple, the gem
   and an obstacle with what each does, the three boosters and the rhythm
   rules (numbers are read from `config.h`, so they stay correct).
-- **Sparkles:** twinkling yellow stars pop up around the head after eating.
+- **Sparkles:** twinkling yellow stars pop up around the head, only when
+  food is eaten.
 - **Game feel:** smooth (eased) movement between cells; shiny apples,
   spinning gems and five kinds of obstacles (all drawn in code); particle
   bursts, screen shake, flashing board frame, rhythm-game beat bar; a

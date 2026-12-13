@@ -37,7 +37,7 @@ void SpriteObstacle(ObstacleKind kind, Rectangle cell, int x, int y, float scale
  * open mouth.
  *   fwd       unit vector of the moving direction (the head turns with it)
  *   size      cell size in pixels
- *   mouthOpen 0 = a little open, 1 = wide open (on the beat / after a crash)
+ *   mouthOpen 0 = a little open, 1 = wide open (animated by draw.c)
  *   blink     draw the eyes closed */
 void SpriteLizardHead(Vector2 center, Vector2 fwd, float size, float mouthOpen, bool blink);
 

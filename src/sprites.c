@@ -358,8 +358,8 @@ void SpriteLizardHead(Vector2 c, Vector2 fwd, float size, float mouthOpen, bool 
     /* Big open mouth, shaped like a "D": a straight upper-lip edge across
      * the face and a round chin edge in front. Pale inside, orange tongue
      * at the bottom. It opens wider on the beat. */
-    float back = -0.07f, half = 0.34f;
-    float depth = 0.26f + 0.1f * mouthOpen;
+    float back = -0.07f, half = 0.3f + 0.05f * mouthOpen;
+    float depth = 0.15f + 0.22f * mouthOpen;
     HeadMouthShape(c, fwd, s, back - o, half + o, depth + 2 * o, LIZARD_LINE);
     HeadMouthShape(c, fwd, s, back, half, depth, LIZARD_MOUTH);
     HeadMouthShape(c, fwd, s, back + depth * 0.45f, half * 0.7f, depth * 0.5f, LIZARD_TONGUE);

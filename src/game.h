@@ -92,6 +92,7 @@ typedef struct {
     bool newHighScore;  /* this round beat the old high score */
     int level;          /* starts at 1; higher level = faster music */
     double levelUpBeat; /* beat of the last level-up (for the banner) */
+    double eatBeat;     /* beat when food was last eaten (for the bite animation) */
     Judgement lastJudgement;   /* last PERFECT / GOOD / MISS, for display */
     double lastJudgementBeat;
     long lastHalfBeat;  /* last half-beat the step scheduler handled */

@@ -41,7 +41,6 @@ typedef enum {
     SFX_BOOSTER,
     SFX_CRASH,
     SFX_LIFE_LOST,
-    SFX_PERFECT,
     SFX_LEVEL_UP,
     SFX_WIN,
     SFX_MENU,
