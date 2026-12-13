@@ -41,6 +41,8 @@ typedef enum {
     SFX_BOOSTER,
     SFX_CRASH,
     SFX_LIFE_LOST,
+    SFX_TAP_PERFECT,    /* short bright tick for a PERFECT tap */
+    SFX_TAP_GOOD,       /* short soft tick for a GOOD tap */
     SFX_LEVEL_UP,
     SFX_WIN,
     SFX_MENU,

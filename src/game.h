@@ -79,14 +79,15 @@ typedef struct {
 
     /* Menus */
     MapInput mapInput;  /* map size input screen */
-    int menuSelection;  /* end-of-round prompt: 0 = New Game, 1 = Quit */
+    int menuSelection;  /* end-of-round prompt: 0 = New Game, 1 = Infinite Version, 2 = Quit */
+    bool infinite;      /* Infinite Version: no last level, the music keeps speeding up */
     bool quitRequested; /* set by "Quit" on desktop to leave the main loop */
     bool showDebug;     /* F3: show clock / audio diagnostics */
 
     /* Progress of the current round */
     int foodEaten;      /* food eaten this round */
-    int levelsToWin;    /* levels to clear for a win (depends on map size) */
-    int foodTarget;     /* food needed to win = levelsToWin * FOOD_PER_LEVEL */
+    int levelsToWin;    /* levels to clear for a win (depends on map size); 0 = infinite */
+    int foodTarget;     /* food needed to win = levelsToWin * FOOD_PER_LEVEL; 0 = infinite */
     int score;
     int highScore;      /* best score ever (saved by storage.c) */
     bool newHighScore;  /* this round beat the old high score */

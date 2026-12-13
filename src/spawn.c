@@ -77,7 +77,9 @@ int SpawnObstacleCount(const Map *map, int level)
     if (extra < 1) {
         extra = 1;                  /* even tiny maps get one more per level */
     }
-    return first + extra * (level - 1);
+    int count = first + extra * (level - 1);
+    int most = cells * OBSTACLE_MAX_PERCENT / 100;
+    return (count < most) ? count : most;   /* endless levels must not fill the map */
 }
 
 int SpawnObstacles(Map *map, const Snake *snake, int count)

@@ -33,7 +33,12 @@ Written in C with [raylib](https://www.raylib.com/), playable in the browser
    snake keeps its length. Clear all levels (5 on normal maps) to
    **win**. Hitting a wall, an obstacle or yourself ends the game, unless you
    hold an extra life.
-7. Afterwards choose **New Game** or **Quit**.
+7. Afterwards choose **New Game**, **Infinite Version** or **Quit**.
+
+**Infinite Version:** the same game without a last level. Every 3 food is
+still a new level, and the music keeps getting faster with no upper limit
+(+14 BPM per level). It ends only when you crash. Choose it in the end menu,
+or press **M** on the map size screen to switch modes.
 
 ### Controls
 
@@ -43,7 +48,8 @@ Written in C with [raylib](https://www.raylib.com/), playable in the browser
 | P or ESC | Pause / resume |
 | Q (paused) | Quit to the map screen |
 | `[` / `]` | Audio offset −/+ 10 ms (title and pause screens) |
-| W / S + ENTER | Choose New Game / Quit at the end (N / Q shortcuts) |
+| M (map screen) | Switch between Normal and Infinite Version |
+| W / S + ENTER | Choose New Game / Infinite Version / Quit at the end (N / I / Q shortcuts) |
 | F3 | Show timing diagnostics |
 
 ## Features
@@ -65,7 +71,8 @@ Written in C with [raylib](https://www.raylib.com/), playable in the browser
 - **Win condition:** clear `LEVELS_TO_WIN` (5) levels of 3 food each. Small
   maps need fewer levels, so the snake never has to fill more than a quarter
   of the map: 5 × 5 → 2 levels (6 food), 10 × 10 → 5 levels (15 food).
-- After a round: **New Game** (back to the map size screen) or **Quit**
+- After a round: **New Game** (back to the map size screen), **Infinite
+  Version** (same, in endless mode) or **Quit**
   (closes the window; on the web a goodbye screen is shown).
 
 ### Booster system
@@ -86,17 +93,18 @@ chosen with `rand() % 3`**:
   bass and arpeggio over an Am–F–C–G loop, generated sample by sample. The
   music counts time in beats, so tempo changes are seamless.
 - **Level system:** every 3 food → next level: +14 BPM (faster snake, up to
-  160 BPM), a new theme (board colors and obstacle type: stones, boulders,
+  160 BPM; no limit in the Infinite Version), a new theme (board colors and obstacle type: stones, boulders,
   ice crystals, trees, lava rocks) and a new obstacle layout chosen with
-  `rand()`, with more obstacles each level (`OBSTACLE_GROWTH_PERCENT`). The
+  `rand()`, with more obstacles each level (`OBSTACLE_GROWTH_PERCENT`, never
+  more than `OBSTACLE_MAX_PERCENT` = 20 % of the map). The
   snake keeps its length.
 - **Fair collisions:** when the next step would crash, the snake waits up to
   150 ms (`COLLISION_GRACE_MS`) for a saving turn. Two quick turns are both
   remembered (turn queue). After a crash the hit cell is marked in red and the
   cause is shown.
 - **Synthesized sound effects** for eating (a "twinkle" chime with the
-  stars), boosters, level-up, lost lives, crashes and winning. Good taps
-  have no extra sound: the metronome in the music is the rhythm sound.
+  stars), boosters, level-up, lost lives, crashes and winning. PERFECT and
+  GOOD taps get a short percussion tick (bright / soft), like a rhythm game.
 - **Glowing snake and dynamic lighting:** the snake is the only light in a
   dark arena. Its equal-width body glows (warm orange, cyan during Speed),
   the board around it is lit, and every obstacle and fruit casts a soft
@@ -104,7 +112,7 @@ chosen with `rand() % 3`**:
   dark.
 - **Bearded-dragon head** (an original drawing made from shapes): orange face,
   beard spikes on the side that joins the body, blinking eyes, and a big
-  "D"-shaped mouth. Every mouth movement is animated: a small chew on each
+  oval mouth. Every mouth movement is animated: a small chew on each
   beat, a big bite after eating, and a slow "oops" opening after a crash.
 - **How-to-play guide** on the start screen and the game-over screen: pictures of the apple, the gem
   and an obstacle with what each does, the three boosters and the rhythm
@@ -201,7 +209,8 @@ for example:
 | `BASE_BPM` | 100 | tempo of level 1 = snake steps per minute |
 | `BPM_PER_LEVEL` | 14 | how much faster each level is (BPM) |
 | `FOOD_PER_LEVEL` | 3 | food needed to clear a level |
-| `LEVELS_TO_WIN` | 5 | levels to clear for a win |
+| `LEVELS_TO_WIN` | 5 | levels to clear for a win (normal mode) |
+| `OBSTACLE_MAX_PERCENT` | 20 | most obstacles on the map, in % (Infinite Version) |
 | `OBSTACLE_GROWTH_PERCENT` | 2 | % of the cells added as obstacles per level |
 | `LIGHT_AMBIENT` | 115 | brightness of the dark (0 = black, 255 = no lighting) |
 | `LIGHT_RADIUS_CELLS` | 8 | how far the snake's light reaches, in cells |

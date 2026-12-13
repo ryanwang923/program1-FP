@@ -168,6 +168,9 @@ void ScreensUpdateMapInput(Game *game)
             case KEY_LEFT_BRACKET: case KEY_RIGHT_BRACKET:
                 AdjustOffset(game, key);
                 break;
+            case KEY_M:
+                game->infinite = !game->infinite;   /* Normal <-> Infinite Version */
+                break;
             default:
                 break;
         }
@@ -264,14 +267,19 @@ static void DrawGuide(const Game *game, float top)
     GuideText(game, "Press ON THE BEAT: PERFECT / GOOD", rx - 22, y + 26, 18, RAYWHITE);
     GuideText(game, "builds a combo = more points", rx - 22, y + 50, 17, COLOR_DIM_TEXT);
     GuideText(game, TextFormat("%d food = next level (faster music)", FOOD_PER_LEVEL), rx - 22, y + 78, 18, RAYWHITE);
-    GuideText(game, "Clear every level to win!   P / ESC: pause", rx - 22, y + 104, 17, COLOR_DIM_TEXT);
+    GuideText(game, game->infinite ? "Endless levels, always faster!   P / ESC: pause"
+                                   : "Clear every level to win!   P / ESC: pause",
+              rx - 22, y + 104, 17, game->infinite ? COLOR_BOOSTER_TEXT : COLOR_DIM_TEXT);
 }
 
 void ScreensDrawMapInput(const Game *game)
 {
     const MapInput *in = &game->mapInput;
     DrawCentered(game, "RHYTHM SNAKE", 34, 64, COLOR_TITLE);
-    DrawCentered(game, "Move to the beat. Eat. Grow. Survive.", 104, 22, COLOR_DIM_TEXT);
+    DrawCentered(game, "Move to the beat. Eat. Grow. Survive.", 100, 20, COLOR_DIM_TEXT);
+    DrawCentered(game, game->infinite ? "Mode: INFINITE VERSION   (M: switch to normal)"
+                                      : "Mode: NORMAL   (M: switch to Infinite Version)",
+                 128, 18, game->infinite ? COLOR_BOOSTER_TEXT : RAYWHITE);
 
     DrawField(game, 0, "WIDTH");
     DrawField(game, 1, "HEIGHT");
@@ -326,10 +334,17 @@ void ScreensDrawPaused(const Game *game)
 
 /* ---------- End of round: New Game / Quit ---------- */
 
+/* End-of-round menu entries, top to bottom. */
+#define MENU_NEW_GAME   0
+#define MENU_INFINITE   1
+#define MENU_QUIT       2
+
 static void ChooseMenuOption(Game *game)
 {
-    if (game->menuSelection == 0) {
-        ScreensOpenMapInput(game);          /* New Game */
+    if (game->menuSelection == MENU_NEW_GAME || game->menuSelection == MENU_INFINITE) {
+        /* Both go to the map size screen; the mode is remembered there. */
+        game->infinite = (game->menuSelection == MENU_INFINITE);
+        ScreensOpenMapInput(game);
         return;
     }
 #if defined(PLATFORM_WEB)
@@ -350,10 +365,15 @@ void ScreensUpdateRoundEnd(Game *game)
     int key = GetKeyPressed();
     while (key != 0) {
         switch (key) {
-            case KEY_W: case KEY_UP:   game->menuSelection = 0; break;
-            case KEY_S: case KEY_DOWN: game->menuSelection = 1; break;
-            case KEY_N: game->menuSelection = 0; ChooseMenuOption(game); return;
-            case KEY_Q: game->menuSelection = 1; ChooseMenuOption(game); return;
+            case KEY_W: case KEY_UP:
+                if (game->menuSelection > MENU_NEW_GAME) game->menuSelection--;
+                break;
+            case KEY_S: case KEY_DOWN:
+                if (game->menuSelection < MENU_QUIT) game->menuSelection++;
+                break;
+            case KEY_N: game->menuSelection = MENU_NEW_GAME; ChooseMenuOption(game); return;
+            case KEY_I: game->menuSelection = MENU_INFINITE; ChooseMenuOption(game); return;
+            case KEY_Q: game->menuSelection = MENU_QUIT;     ChooseMenuOption(game); return;
             case KEY_ENTER: case KEY_KP_ENTER: case KEY_SPACE:
                 ChooseMenuOption(game);
                 return;
@@ -365,7 +385,7 @@ void ScreensUpdateRoundEnd(Game *game)
 
 static void DrawMenuOption(const Game *game, const char *text, int y, bool selected)
 {
-    float size = 34;
+    float size = 30;
     float w = UiMeasureText(&game->text, text, size);
     float x = (SCREEN_WIDTH - w) / 2;
     if (selected) {
@@ -390,10 +410,16 @@ void ScreensDrawRoundEnd(const Game *game)
         DrawCentered(game, cause, 90, 22, COLOR_DIM_TEXT);
     }
     DrawCentered(game, TextFormat("SCORE  %d", game->score), 120, 36, RAYWHITE);
-    DrawCentered(game, TextFormat("Level %d / %d    Food %d / %d    Length %d",
-                            game->level, game->levelsToWin, game->foodEaten, game->foodTarget,
-                            game->snake.length),
-                 166, 20, COLOR_DIM_TEXT);
+    if (game->infinite) {
+        DrawCentered(game, TextFormat("INFINITE    Level %d  (%.0f BPM)    Food %d    Length %d",
+                                game->level, r->bpm, game->foodEaten, game->snake.length),
+                     166, 20, COLOR_BOOSTER_TEXT);
+    } else {
+        DrawCentered(game, TextFormat("Level %d / %d    Food %d / %d    Length %d",
+                                game->level, game->levelsToWin, game->foodEaten, game->foodTarget,
+                                game->snake.length),
+                     166, 20, COLOR_DIM_TEXT);
+    }
     DrawCentered(game, TextFormat("Perfect %d    Good %d    Miss %d    Best combo %d",
                             r->perfects, r->goods, r->misses, r->maxCombo),
                  192, 20, COLOR_DIM_TEXT);
@@ -403,9 +429,10 @@ void ScreensDrawRoundEnd(const Game *game)
         DrawCentered(game, TextFormat("High score: %d", game->highScore), 222, 20, COLOR_DIM_TEXT);
     }
 
-    DrawMenuOption(game, "New Game", 262, game->menuSelection == 0);
-    DrawMenuOption(game, "Quit", 316, game->menuSelection == 1);
-    DrawCentered(game, "W / S to choose, ENTER to confirm  (N / Q shortcuts)", 370, 18, COLOR_DIM_TEXT);
+    DrawMenuOption(game, "New Game", 256, game->menuSelection == MENU_NEW_GAME);
+    DrawMenuOption(game, "Infinite Version", 304, game->menuSelection == MENU_INFINITE);
+    DrawMenuOption(game, "Quit", 352, game->menuSelection == MENU_QUIT);
+    DrawCentered(game, "W / S to choose, ENTER to confirm  (N / I / Q shortcuts)", 400, 18, COLOR_DIM_TEXT);
 
     /* The same "how to play" panel as on the start screen, as a reminder
      * before the next round. */

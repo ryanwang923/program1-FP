@@ -36,7 +36,8 @@ bool GameplayStartRound(Game *game)
     }
 
     game->foodEaten = 0;
-    game->levelsToWin = ComputeLevelsToWin(&game->map);
+    /* The Infinite Version has no last level (0 = no target). */
+    game->levelsToWin = game->infinite ? 0 : ComputeLevelsToWin(&game->map);
     game->foodTarget = game->levelsToWin * FOOD_PER_LEVEL;
     game->score = 0;
     game->newHighScore = false;
@@ -79,7 +80,9 @@ static void EndRound(Game *game, bool won)
         game->newHighScore = true;
         StorageSaveHighScore(game->score);
     }
-    game->menuSelection = 0;            /* the prompt starts on "New Game" */
+    /* The prompt starts on "New Game", or on "Infinite Version" (entry 1)
+     * after an infinite round, so ENTER replays the same mode. */
+    game->menuSelection = game->infinite ? 1 : 0;
     game->roundEndTime = GetTime();
     game->screen = won ? SCREEN_WIN : SCREEN_GAME_OVER;
 }
@@ -105,12 +108,13 @@ static void JudgeTap(Game *game)
         return;                     /* this beat was already judged */
     }
     int multiplier = RhythmMultiplier(&game->rhythm);
+    /* A short percussion "tick" confirms a good tap (no particles). */
     if (j == JUDGE_PERFECT) {
-        /* No extra sound or particles: the music's metronome is the only
-         * sound of a good tap. The PERFECT text and the combo count show it. */
         game->score += SCORE_PERFECT * multiplier;
+        AudioPlaySfx(&game->audio, SFX_TAP_PERFECT);
     } else if (j == JUDGE_GOOD) {
         game->score += SCORE_GOOD * multiplier;
+        AudioPlaySfx(&game->audio, SFX_TAP_GOOD);
     }
     game->lastJudgement = j;
     game->lastJudgementBeat = game->rhythm.beat;
@@ -177,7 +181,7 @@ static void LevelUp(Game *game)
 {
     game->level++;
     float bpm = BASE_BPM + BPM_PER_LEVEL * (game->level - 1);
-    if (bpm > MAX_BPM) bpm = MAX_BPM;
+    if (!game->infinite && bpm > MAX_BPM) bpm = MAX_BPM;   /* Infinite: no limit */
     game->rhythm.bpm = bpm;
     AudioMusicSetBpm(&game->audio, bpm);
     MapClearObstacles(&game->map);
@@ -209,7 +213,7 @@ static void EatFood(Game *game, GridPos cell)
         BoosterApply(&game->boosters, &game->snake, type, game->rhythm.beat);
     }
 
-    if (game->foodEaten >= game->foodTarget) {
+    if (game->foodTarget > 0 && game->foodEaten >= game->foodTarget) {
         EndRound(game, true);
         return;
     }

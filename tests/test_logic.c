@@ -228,6 +228,8 @@ static void TestLevelObstacles(int *failures)
     MapCreate(&m, 20, 15);
     SnakeCreate(&s, 300, (GridPos){ 10, 7 }, 3, DIR_RIGHT);
     CHECK(failures, SpawnObstacleCount(&m, 1) == 12 && SpawnObstacleCount(&m, 2) == 18);
+    /* Infinite Version: level 100 is capped at OBSTACLE_MAX_PERCENT (20 % of 300 cells). */
+    CHECK(failures, SpawnObstacleCount(&m, 100) == 60);
 
     Map tiny = { 0 };
     MapCreate(&tiny, 5, 5);

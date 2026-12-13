@@ -228,6 +228,18 @@ static Sound BuildSfx(SfxId id)
             AddTone(mix, frames, 0.0f, 0.30f, 520, 180, 0.30f, WAVE_SQUARE);
             used = 0.30f;
             break;
+        case SFX_TAP_PERFECT:
+            /* Like a rim-shot / clave: a click of noise and a short high tone. */
+            AddTone(mix, frames, 0.0f, 0.015f, 0, 0, 0.18f, WAVE_NOISE);
+            AddTone(mix, frames, 0.0f, 0.05f, 2400, 2200, 0.16f, WAVE_SINE);
+            used = 0.05f;
+            break;
+        case SFX_TAP_GOOD:
+            /* Softer and lower, like a wood block. */
+            AddTone(mix, frames, 0.0f, 0.01f, 0, 0, 0.10f, WAVE_NOISE);
+            AddTone(mix, frames, 0.0f, 0.045f, 1300, 1150, 0.12f, WAVE_SINE);
+            used = 0.045f;
+            break;
         case SFX_LEVEL_UP: {
             const float notes[4] = { 440, 554, 659, 880 };
             for (int i = 0; i < 4; i++)

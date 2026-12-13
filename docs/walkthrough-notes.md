@@ -75,6 +75,11 @@ Show each rule in code and then in the game:
   half-beat events; `STEP_LATE_GRACE_MS` lets slightly late taps still turn.
 - **Judgement** — `RhythmJudge`: PERFECT / GOOD / MISS windows, one judgement
   per beat, combo multiplier.
+- **Infinite Version** — `Game.infinite` (set by the end menu or M on the
+  map screen). `GameplayStartRound` sets `levelsToWin = 0` ("no target"),
+  `EatFood` only wins when there is a target, and `LevelUp` skips the
+  `MAX_BPM` limit. `SpawnObstacleCount` caps obstacles at
+  `OBSTACLE_MAX_PERCENT` so endless levels never fill the map.
 - **Levels** — `LevelUp`: +14 BPM (`BPM_PER_LEVEL`), `MapClearObstacles` + `SpawnObstacles`
   with `SpawnObstacleCount(level)` (new random layout, more obstacles),
   `ThemeForLevel` in `theme.c` (a switch, not a global table) picks the

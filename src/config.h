@@ -82,7 +82,8 @@
 #define SCORE_GOOD          10      /* per GOOD tap, times the multiplier */
 #define FOOD_PER_LEVEL      3       /* food needed to clear a level */
 #define BPM_PER_LEVEL       14.0f   /* each level makes the music this much faster */
-#define MAX_BPM             160.0f  /* tempo never goes above this */
+#define MAX_BPM             160.0f  /* tempo never goes above this (normal mode only;
+                                       the Infinite Version keeps speeding up) */
 
 /* ---------- Win condition ---------- */
 /* The player wins after clearing LEVELS_TO_WIN levels (FOOD_PER_LEVEL food
@@ -125,6 +126,8 @@
 #define SPARKLES_BOOSTER  7     /* stars after booster food */
 
 /* ---------- Obstacles ---------- */
+#define OBSTACLE_MAX_PERCENT    20  /* never more than this % of the cells are obstacles
+                                       (matters in the Infinite Version, where levels go on) */
 /* Every level has new obstacles at new random positions, and more of them:
  * level n has OBSTACLE_PERCENT + OBSTACLE_GROWTH_PERCENT * (n - 1) % of the cells. */
 #define OBSTACLE_PERCENT        4 /* % of map cells that are obstacles on level 1 (5 x 5 -> 1) */
