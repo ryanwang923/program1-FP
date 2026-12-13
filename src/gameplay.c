@@ -105,10 +105,13 @@ void GameplayQuitRound(Game *game)
 }
 
 /* Adds `points` to the score. Hard Core is harder, so every point
- * counts HARDCORE_SCORE_MULTIPLIER times. */
+ * counts HARDCORE_SCORE_MULTIPLIER (1.5) times, rounded to a whole
+ * number (+ 0.5 then cut off = round to nearest). */
 static void AddScore(Game *game, int points)
 {
-    if (game->mode == MODE_HARDCORE) points *= HARDCORE_SCORE_MULTIPLIER;
+    if (game->mode == MODE_HARDCORE) {
+        points = (int)(points * HARDCORE_SCORE_MULTIPLIER + 0.5f);
+    }
     game->score += points;
 }
 

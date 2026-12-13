@@ -361,10 +361,12 @@ static void DrawGuide(const Game *game, float top)
         goal = "Endless levels, always faster!   P / ESC: pause";
         goalColor = COLOR_BOOSTER_TEXT;
     } else if (game->mode == MODE_HARDCORE) {
-        goal = TextFormat("HARD CORE: +%.0f BPM every level!   P / ESC: pause", HARDCORE_BPM_PER_LEVEL);
+        goal = TextFormat("HARD CORE: +%.0f BPM per level, score x%.1f!   P / ESC: pause",
+                          HARDCORE_BPM_PER_LEVEL, HARDCORE_SCORE_MULTIPLIER);
         goalColor = COLOR_LIFE_TEXT;
     }
-    GuideText(game, goal, rx - 22, y + 104, 17, goalColor);
+    /* Shrinks to fit the panel if the line is long. */
+    DrawFittedText(game, goal, rx - 22, y + 104, 17, panel.x + panel.width - (rx - 22) - 14, goalColor);
 }
 
 /* The panel next to the mode buttons: what makes a mode special.
@@ -385,7 +387,7 @@ static void DrawModeDescription(const Game *game, GameMode mode)
     } else if (mode == MODE_HARDCORE) {
         lines[0] = "For experts";
         lines[1] = "Much faster and more exciting,";
-        lines[2] = TextFormat("with more points (score x%d)", HARDCORE_SCORE_MULTIPLIER);
+        lines[2] = TextFormat("with more points (score x%.1f)", HARDCORE_SCORE_MULTIPLIER);
         lines[3] = "Endless: the speed gets out of control!";
     } else {
         lines[0] = "Easy and relaxing";

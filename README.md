@@ -46,7 +46,8 @@ hear, with matching marimba sound effects. It ends only when you crash.
 
 **Hard Core:** like the Infinite Version (no last level), but every level
 is **+35 BPM** (`HARDCORE_BPM_PER_LEVEL`): 100 → 135 → 170 → 205 → ...
-Every point is worth double (`HARDCORE_SCORE_MULTIPLIER`). Its song is
+Every point is worth **x1.5** (`HARDCORE_SCORE_MULTIPLIER`, rounded to a
+whole number); this is shown in the mode description and the guide. Its song is
 boss-battle music with matching hard-hitting sound effects, and the round
 opens with a boss-fight style *"Good luck, Challenger!"* banner.
 
@@ -248,7 +249,7 @@ for example:
 | `BASE_BPM` | 100 | tempo of level 1 = snake steps per minute |
 | `BPM_PER_LEVEL` | 14 | how much faster each level is (BPM) |
 | `HARDCORE_BPM_PER_LEVEL` | 35 | the same, in Hard Core mode |
-| `HARDCORE_SCORE_MULTIPLIER` | 2 | score bonus in Hard Core mode |
+| `HARDCORE_SCORE_MULTIPLIER` | 1.5 | score bonus in Hard Core mode |
 | `FOOD_PER_LEVEL` | 3 | food needed to clear a level |
 | `LEVELS_TO_WIN` | 5 | levels to clear for a win (normal mode) |
 | `OBSTACLE_MAX_PERCENT` | 20 | most obstacles on the map, in % (Infinite Version) |
