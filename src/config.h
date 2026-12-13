@@ -17,6 +17,11 @@
 #define TARGET_FPS     60       /* frames drawn per second */
 #define WINDOW_TITLE   "Rhythm Snake"
 
+/* ---------- Font (see ui_text.h) ---------- */
+#define UI_FONT_FILE      "assets/fonts/LiberationSans-Bold.ttf"
+#define UI_FONT_SMALL_PX  32    /* font loaded at this size for small text */
+#define UI_FONT_LARGE_PX  96    /* ...and at this size for titles */
+
 /* ---------- Map size limits (assignment: each side must be >= 5) ---------- */
 #define MAP_MIN_SIZE        5   /* smallest allowed width / height  */
 #define MAP_MAX_SIZE        40  /* largest size that still fits the window */

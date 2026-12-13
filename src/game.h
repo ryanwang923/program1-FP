@@ -16,6 +16,7 @@
  *   booster.c   Speed Booster, Size Reducer, Extra Life
  *   effects.c   particles and screen shake
  *   storage.c   high score file / browser storage
+ *   ui_text.c   text drawing with a TrueType font
  *
  * AI disclosure: initial version drafted with Claude (Anthropic).
  * Checked by: compiling for desktop and web and running both builds.
@@ -31,6 +32,7 @@
 #include "rhythm.h"
 #include "booster.h"
 #include "effects.h"
+#include "ui_text.h"
 
 /* Which screen the game is currently showing. */
 typedef enum {
@@ -68,6 +70,7 @@ typedef struct {
     Rhythm rhythm;      /* beat clock, judgement, combo */
     Boosters boosters;  /* active booster effects and extra lives */
     Effects fx;         /* particles and screen shake */
+    UiText text;        /* fonts for all text on screen */
 
     /* Menus */
     MapInput mapInput;  /* map size input screen */

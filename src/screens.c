@@ -9,6 +9,7 @@
 #include "config.h"
 #include "draw.h"
 #include "gameplay.h"
+#include "ui_text.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,9 +22,9 @@
 
 /* ---------- Small drawing helpers ---------- */
 
-static void DrawCentered(const char *text, int y, int size, Color color)
+static void DrawCentered(const Game *game, const char *text, int y, int size, Color color)
 {
-    DrawText(text, (SCREEN_WIDTH - MeasureText(text, size)) / 2, y, size, color);
+    UiDrawTextCentered(&game->text, text, (float)y, (float)size, color);
 }
 
 /* Screen rectangle of input field 0 (width) or 1 (height). */
@@ -48,7 +49,7 @@ static void AdjustOffset(Game *game, int key)
 
 static void DrawOffsetLine(const Game *game, int y)
 {
-    DrawCentered(TextFormat("Audio offset: %+.0f ms   ( [ and ] to adjust if taps feel early / late )",
+    DrawCentered(game, TextFormat("Audio offset: %+.0f ms   ( [ and ] to adjust if taps feel early / late )",
                             game->rhythm.offsetMs), y, 18, COLOR_DIM_TEXT);
 }
 
@@ -174,48 +175,50 @@ void ScreensUpdateMapInput(Game *game)
     }
 }
 
-static void DrawField(const MapInput *in, int index, const char *label)
+static void DrawField(const Game *game, int index, const char *label)
 {
+    const MapInput *in = &game->mapInput;
+    const UiText *ui = &game->text;
     Rectangle r = FieldRect(index);
     bool active = (in->active == index);
     DrawRectangleRec(r, COLOR_FIELD);
     DrawRectangleLinesEx(r, 3, active ? COLOR_FIELD_ON : COLOR_DIM_TEXT);
 
     const char *text = in->text[index];
-    int w = MeasureText(text, 44);
-    DrawText(text, (int)(r.x + (r.width - w) / 2), (int)r.y + 14, 44, RAYWHITE);
+    float w = UiMeasureText(ui, text, 46);
+    UiDrawText(ui, text, r.x + (r.width - w) / 2, r.y + 12, 46, RAYWHITE);
     /* Blinking cursor in the active field. */
     if (active && ((int)(GetTime() * 2) % 2 == 0)) {
         DrawRectangle((int)(r.x + (r.width + w) / 2) + 4, (int)r.y + 16, 3, 40, RAYWHITE);
     }
 
-    int lw = MeasureText(label, 24);
-    DrawText(label, (int)(r.x + (r.width - lw) / 2), (int)r.y - 34, 24, COLOR_DIM_TEXT);
+    float lw = UiMeasureText(ui, label, 22);
+    UiDrawText(ui, label, r.x + (r.width - lw) / 2, r.y - 32, 22, COLOR_DIM_TEXT);
 }
 
 void ScreensDrawMapInput(const Game *game)
 {
     const MapInput *in = &game->mapInput;
-    DrawCentered("RHYTHM SNAKE", 110, 72, COLOR_TITLE);
-    DrawCentered("Move to the beat. Eat. Grow. Survive.", 195, 24, COLOR_DIM_TEXT);
+    DrawCentered(game, "RHYTHM SNAKE", 110, 72, COLOR_TITLE);
+    DrawCentered(game, "Move to the beat. Eat. Grow. Survive.", 195, 24, COLOR_DIM_TEXT);
 
-    DrawField(in, 0, "WIDTH");
-    DrawField(in, 1, "HEIGHT");
-    DrawCentered("x", 315, 40, COLOR_DIM_TEXT);
+    DrawField(game, 0, "WIDTH");
+    DrawField(game, 1, "HEIGHT");
+    DrawCentered(game, "x", 315, 40, COLOR_DIM_TEXT);
 
-    DrawCentered(TextFormat("Choose the map size (%d - %d each)", MAP_MIN_SIZE, MAP_MAX_SIZE),
+    DrawCentered(game, TextFormat("Choose the map size (%d - %d each)", MAP_MIN_SIZE, MAP_MAX_SIZE),
                  400, 22, COLOR_DIM_TEXT);
     if (in->error[0] != '\0') {
-        DrawCentered(in->error, 440, 24, RED);
+        DrawCentered(game, in->error, 440, 24, RED);
     }
 
-    DrawCentered("Type numbers   TAB / arrows: switch field   ENTER: start", 500, 20, RAYWHITE);
-    DrawCentered("In game:  W A S D to turn - tap ON THE BEAT for combo points   P / ESC: pause",
+    DrawCentered(game, "Type numbers   TAB / arrows: switch field   ENTER: start", 500, 20, RAYWHITE);
+    DrawCentered(game, "In game:  W A S D to turn - tap ON THE BEAT for combo points   P / ESC: pause",
                  535, 20, RAYWHITE);
-    DrawCentered("Every W/A/S/D press counts as a tap, even straight ahead.", 565, 18, COLOR_DIM_TEXT);
+    DrawCentered(game, "Every W/A/S/D press counts as a tap, even straight ahead.", 565, 18, COLOR_DIM_TEXT);
     DrawOffsetLine(game, 620);
     if (game->highScore > 0) {
-        DrawCentered(TextFormat("High score: %d", game->highScore), 660, 22, GOLD);
+        DrawCentered(game, TextFormat("High score: %d", game->highScore), 660, 22, GOLD);
     }
 }
 
@@ -246,8 +249,8 @@ void ScreensUpdatePaused(Game *game)
 void ScreensDrawPaused(const Game *game)
 {
     DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(BLACK, 0.6f));
-    DrawCentered("PAUSED", 240, 64, RAYWHITE);
-    DrawCentered("P / ESC / ENTER: resume      Q: quit to the map screen", 340, 22, RAYWHITE);
+    DrawCentered(game, "PAUSED", 240, 64, RAYWHITE);
+    DrawCentered(game, "P / ESC / ENTER: resume      Q: quit to the map screen", 340, 22, RAYWHITE);
     DrawOffsetLine(game, 400);
 }
 
@@ -290,16 +293,17 @@ void ScreensUpdateRoundEnd(Game *game)
     }
 }
 
-static void DrawMenuOption(const char *text, int y, bool selected)
+static void DrawMenuOption(const Game *game, const char *text, int y, bool selected)
 {
-    int size = 36;
-    int w = MeasureText(text, size);
-    int x = (SCREEN_WIDTH - w) / 2;
+    float size = 34;
+    float w = UiMeasureText(&game->text, text, size);
+    float x = (SCREEN_WIDTH - w) / 2;
     if (selected) {
-        DrawRectangle(x - 24, y - 8, w + 48, size + 16, Fade(COLOR_FIELD_ON, 0.35f));
-        DrawText(">", x - 20, y, size, RAYWHITE);
+        Rectangle box = { x - 44, y - 8, w + 88, size + 16 };
+        DrawRectangleRounded(box, 0.4f, 8, Fade(COLOR_FIELD_ON, 0.35f));
+        UiDrawText(&game->text, ">", x - 32, y, size, RAYWHITE);
     }
-    DrawText(text, x, y, size, selected ? RAYWHITE : COLOR_DIM_TEXT);
+    UiDrawText(&game->text, text, x, y, size, selected ? RAYWHITE : COLOR_DIM_TEXT);
 }
 
 void ScreensDrawRoundEnd(const Game *game)
@@ -307,31 +311,31 @@ void ScreensDrawRoundEnd(const Game *game)
     bool won = (game->screen == SCREEN_WIN);
     DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(BLACK, 0.7f));
     const Rhythm *r = &game->rhythm;
-    DrawCentered(won ? "YOU WIN!" : "GAME OVER", 110, 72, won ? GOLD : RED);
+    DrawCentered(game, won ? "YOU WIN!" : "GAME OVER", 110, 72, won ? GOLD : RED);
     if (!won) {
         const char *cause = "";
         if (game->crashCause == CRASH_WALL)     cause = "You hit the wall";
         if (game->crashCause == CRASH_OBSTACLE) cause = "You hit an obstacle";
         if (game->crashCause == CRASH_SELF)     cause = "You bit yourself";
-        DrawCentered(cause, 188, 24, COLOR_DIM_TEXT);
+        DrawCentered(game, cause, 188, 24, COLOR_DIM_TEXT);
     }
-    DrawCentered(TextFormat("SCORE  %d", game->score), 225, 40, RAYWHITE);
+    DrawCentered(game, TextFormat("SCORE  %d", game->score), 225, 40, RAYWHITE);
     if (game->newHighScore) {
-        DrawCentered("NEW HIGH SCORE!", 355, 28, GOLD);
+        DrawCentered(game, "NEW HIGH SCORE!", 355, 28, GOLD);
     } else {
-        DrawCentered(TextFormat("High score: %d", game->highScore), 355, 22, COLOR_DIM_TEXT);
+        DrawCentered(game, TextFormat("High score: %d", game->highScore), 355, 22, COLOR_DIM_TEXT);
     }
-    DrawCentered(TextFormat("Level %d / %d    Food %d / %d    Length %d",
+    DrawCentered(game, TextFormat("Level %d / %d    Food %d / %d    Length %d",
                             game->level, game->levelsToWin, game->foodEaten, game->foodTarget,
                             game->snake.length),
                  285, 22, COLOR_DIM_TEXT);
-    DrawCentered(TextFormat("Perfect %d    Good %d    Miss %d    Best combo %d",
+    DrawCentered(game, TextFormat("Perfect %d    Good %d    Miss %d    Best combo %d",
                             r->perfects, r->goods, r->misses, r->maxCombo),
                  318, 22, COLOR_DIM_TEXT);
 
-    DrawMenuOption("New Game", 400, game->menuSelection == 0);
-    DrawMenuOption("Quit", 460, game->menuSelection == 1);
-    DrawCentered("W / S to choose, ENTER to confirm  (N / Q shortcuts)", 560, 20, COLOR_DIM_TEXT);
+    DrawMenuOption(game, "New Game", 400, game->menuSelection == 0);
+    DrawMenuOption(game, "Quit", 460, game->menuSelection == 1);
+    DrawCentered(game, "W / S to choose, ENTER to confirm  (N / Q shortcuts)", 560, 20, COLOR_DIM_TEXT);
 }
 
 /* ---------- Goodbye (web) ---------- */
@@ -346,7 +350,7 @@ void ScreensUpdateGoodbye(Game *game)
 void ScreensDrawGoodbye(const Game *game)
 {
     (void)game;
-    DrawCentered("Thanks for playing!", 280, 56, COLOR_TITLE);
-    DrawCentered("You can close this tab now.", 370, 26, RAYWHITE);
-    DrawCentered("Press ENTER to play again", 420, 22, COLOR_DIM_TEXT);
+    DrawCentered(game, "Thanks for playing!", 280, 56, COLOR_TITLE);
+    DrawCentered(game, "You can close this tab now.", 370, 26, RAYWHITE);
+    DrawCentered(game, "Press ENTER to play again", 420, 22, COLOR_DIM_TEXT);
 }

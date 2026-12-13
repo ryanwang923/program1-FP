@@ -5,7 +5,7 @@
 #   .\build_web.ps1 -Serve     build, then serve on http://localhost:8080
 #   .\build_web.ps1 -Zip       build, then pack build\rhythm_snake_web.zip for itch.io
 #
-# Output: build\web\index.html (+ .js, .wasm). Upload the zip made by -Zip
+# Output: build\web\index.html (+ .js, .wasm, and .data = the assets folder). Upload the zip made by -Zip
 # to itch.io as an "HTML" project (index.html must be at the top of the zip).
 #
 # Requires: emsdk installed in C:\emsdk, raylib built for the web
@@ -39,7 +39,8 @@ emcc $sources `
     (Join-Path $RaylibSrc 'libraylib.web.a') `
     -sUSE_GLFW=3 `
     -sALLOW_MEMORY_GROWTH=1 `
-    --shell-file web\shell.html
+    --shell-file web\shell.html `
+    --preload-file assets
 
 if ($LASTEXITCODE -ne 0) { throw 'emcc failed' }
 Write-Host 'Web build done: build\web\index.html'

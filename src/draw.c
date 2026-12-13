@@ -242,33 +242,33 @@ static void DrawHeart(float x, float y, float size, Color color)
 }
 
 /* Label in small grey letters with a value below it. */
-static void DrawStat(const char *label, const char *value, int x, Color valueColor)
+static void DrawStat(const Game *game, const char *label, const char *value, int x, Color valueColor)
 {
-    DrawText(label, x, 12, 18, COLOR_LABEL);
-    DrawText(value, x, 34, 34, valueColor);
+    UiDrawText(&game->text, label, (float)x, 10, 17, COLOR_LABEL);
+    UiDrawText(&game->text, value, (float)x, 32, 30, valueColor);
 }
 
 static void DrawHud(const Game *game)
 {
     const Rhythm *r = &game->rhythm;
-    DrawStat("SCORE", TextFormat("%d", game->score), BOARD_MARGIN, RAYWHITE);
-    DrawStat("LEVEL", TextFormat("%d / %d  (%.0f BPM)", game->level, game->levelsToWin, r->bpm),
+    DrawStat(game, "SCORE", TextFormat("%d", game->score), BOARD_MARGIN, RAYWHITE);
+    DrawStat(game, "LEVEL", TextFormat("%d / %d  (%.0f BPM)", game->level, game->levelsToWin, r->bpm),
              BOARD_MARGIN + 190, RAYWHITE);
 
     /* Food progress bar for the current level */
     int barX = BOARD_MARGIN + 430, barW = 170;
     int inLevel = game->foodEaten - (game->level - 1) * FOOD_PER_LEVEL;
-    DrawText(TextFormat("FOOD %d / %d", inLevel, FOOD_PER_LEVEL), barX, 12, 18, COLOR_LABEL);
+    UiDrawText(&game->text, TextFormat("FOOD %d / %d", inLevel, FOOD_PER_LEVEL), (float)barX, 10, 17, COLOR_LABEL);
     DrawRectangle(barX, 42, barW, 18, COLOR_GRID_LIGHT);
     DrawRectangle(barX, 42, barW * inLevel / FOOD_PER_LEVEL, 18, COLOR_FOOD);
 
     /* Combo and multiplier */
     int multiplier = RhythmMultiplier(r);
     Color comboColor = (multiplier >= 4) ? COLOR_BOOSTER : (multiplier >= 2 ? COLOR_SNAKE_HEAD : RAYWHITE);
-    DrawStat("COMBO", TextFormat("%d  x%d", r->combo, multiplier), BOARD_MARGIN + 630, comboColor);
+    DrawStat(game, "COMBO", TextFormat("%d  x%d", r->combo, multiplier), BOARD_MARGIN + 630, comboColor);
 
     /* Extra lives as hearts */
-    DrawText("LIVES", SCREEN_WIDTH - BOARD_MARGIN - 110, 12, 18, COLOR_LABEL);
+    UiDrawText(&game->text, "LIVES", SCREEN_WIDTH - BOARD_MARGIN - 110, 10, 17, COLOR_LABEL);
     for (int i = 0; i < MAX_EXTRA_LIVES; i++) {
         Color c = (i < game->boosters.extraLives) ? COLOR_FOOD : COLOR_GRID_LIGHT;
         DrawHeart((float)(SCREEN_WIDTH - BOARD_MARGIN - 95 + i * 34), 46, 26, c);
@@ -290,25 +290,24 @@ static void DrawBanners(const Game *game)
         if (game->lastJudgement == JUDGE_GOOD)    { text = "GOOD";    color = COLOR_SNAKE_HEAD; }
         float alpha = 1.0f - (float)(age / 0.75);
         int size = 30 + (int)(10 * alpha);
-        DrawText(text, (SCREEN_WIDTH - MeasureText(text, size)) / 2, centerY, size, Fade(color, alpha));
+        UiDrawTextCentered(&game->text, text, (float)centerY, (float)size, Fade(color, alpha));
     }
 
     /* Booster pickup, for two beats. */
     const Boosters *b = &game->boosters;
     if (b->hasLastPickup && beat - b->lastPickupBeat < 2.0) {
         const char *text = TextFormat("+ %s", BoosterName(b->lastType));
-        DrawText(text, (SCREEN_WIDTH - MeasureText(text, 36)) / 2, centerY + 46, 36, COLOR_BOOSTER);
+        UiDrawTextCentered(&game->text, text, (float)centerY + 46, 34, COLOR_BOOSTER);
     }
     if (BoosterSpeedActive(b, beat)) {
         const char *text = TextFormat("SPEED x2  %.0f", b->speedUntilBeat - beat);
-        DrawText(text, (SCREEN_WIDTH - MeasureText(text, 22)) / 2,
-                 SCREEN_HEIGHT - FOOTER_HEIGHT - 26, 22, COLOR_BOOSTER);
+        UiDrawTextCentered(&game->text, text, SCREEN_HEIGHT - FOOTER_HEIGHT - 26, 20, COLOR_BOOSTER);
     }
 
     /* Level-up, for two beats. */
     if (game->level > 1 && beat - game->levelUpBeat < 2.0) {
         const char *text = TextFormat("LEVEL %d - FASTER!  %.0f BPM", game->level, game->rhythm.bpm);
-        DrawText(text, (SCREEN_WIDTH - MeasureText(text, 48)) / 2, SCREEN_HEIGHT / 2 - 24, 48, RAYWHITE);
+        UiDrawTextCentered(&game->text, text, SCREEN_HEIGHT / 2 - 24, 44, RAYWHITE);
     }
 }
 
@@ -370,9 +369,8 @@ static void DrawCountIn(const Game *game)
     if (beatIndex == 0) text = "READY";
     else if (left > 0)  text = TextFormat("%d", left);
     int size = (int)(90 + 50 * RhythmPulse(&game->rhythm));
-    int w = MeasureText(text, size);
-    DrawText(text, (SCREEN_WIDTH - w) / 2, SCREEN_HEIGHT / 2 - size / 2, size,
-             Fade(RAYWHITE, 0.6f));
+    UiDrawTextCentered(&game->text, text, (float)(SCREEN_HEIGHT / 2 - size / 2), (float)size,
+                       Fade(RAYWHITE, 0.6f));
 }
 
 void DrawPlayfield(const Game *game)

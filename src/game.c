@@ -32,6 +32,7 @@ Game *GameCreate(void)
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, WINDOW_TITLE);
     SetTargetFPS(TARGET_FPS);
     SetExitKey(KEY_NULL);   /* ESC must not close the window; use the Quit option */
+    UiTextLoad(&game->text);    /* fonts need the window (OpenGL) to exist */
 
     AudioInit(&game->audio);    /* after InitWindow; the game also runs without sound */
     game->rhythm.offsetMs = DEFAULT_AUDIO_OFFSET_MS;
@@ -81,10 +82,10 @@ static void GameDraw(const Game *game)
             break;
     }
     if (game->showDebug) {
-        DrawText(TextFormat("FPS %d  beat %.2f  music %.2f  clockOk %d  offset %.0f ms",
-                            GetFPS(), game->rhythm.beat, AudioMusicBeat(&game->audio),
-                            AudioMusicClockOk(&game->audio), game->rhythm.offsetMs),
-                 10, SCREEN_HEIGHT - 24, 18, YELLOW);
+        UiDrawText(&game->text, TextFormat("FPS %d  beat %.2f  music %.2f  clockOk %d  offset %.0f ms",
+                   GetFPS(), game->rhythm.beat, AudioMusicBeat(&game->audio),
+                   AudioMusicClockOk(&game->audio), game->rhythm.offsetMs),
+                   10, SCREEN_HEIGHT - 24, 16, YELLOW);
     }
     EndDrawing();
 }
@@ -111,6 +112,7 @@ void GameDestroy(Game *game)
     SnakeDestroy(&game->snake);
     MapDestroy(&game->map);
     AudioClose(&game->audio);
+    UiTextUnload(&game->text);
     CloseWindow();
     free(game);
 }
