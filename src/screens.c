@@ -239,10 +239,15 @@ void ScreensDrawRoundEnd(const Game *game)
 {
     bool won = (game->screen == SCREEN_WIN);
     DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(BLACK, 0.7f));
-    DrawCentered(won ? "YOU WIN!" : "GAME OVER", 170, 72, won ? GOLD : RED);
-    DrawCentered(TextFormat("Food eaten: %d / %d    Length: %d",
-                            game->foodEaten, game->foodTarget, game->snake.length),
-                 270, 26, RAYWHITE);
+    const Rhythm *r = &game->rhythm;
+    DrawCentered(won ? "YOU WIN!" : "GAME OVER", 130, 72, won ? GOLD : RED);
+    DrawCentered(TextFormat("SCORE  %d", game->score), 225, 40, RAYWHITE);
+    DrawCentered(TextFormat("Food %d / %d    Length %d    Level %d",
+                            game->foodEaten, game->foodTarget, game->snake.length, game->level),
+                 285, 22, COLOR_DIM_TEXT);
+    DrawCentered(TextFormat("Perfect %d    Good %d    Miss %d    Best combo %d",
+                            r->perfects, r->goods, r->misses, r->maxCombo),
+                 318, 22, COLOR_DIM_TEXT);
 
     DrawMenuOption("New Game", 400, game->menuSelection == 0);
     DrawMenuOption("Quit", 460, game->menuSelection == 1);

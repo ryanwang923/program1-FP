@@ -35,6 +35,9 @@ bool GameplayStartRound(Game *game)
 
     game->foodEaten = 0;
     game->foodTarget = ComputeFoodTarget(&game->map);
+    game->score = 0;
+    game->level = 1;
+    game->lastJudgement = JUDGE_NONE;
     game->lastHalfBeat = -1000;   /* nothing handled yet */
     BoostersReset(&game->boosters);
 
@@ -56,10 +59,32 @@ bool GameplayStartRound(Game *game)
 static void EndRound(Game *game, bool won)
 {
     AudioMusicStop(&game->audio);
+    AudioPlaySfx(&game->audio, won ? SFX_WIN : SFX_CRASH);
     game->screen = won ? SCREEN_WIN : SCREEN_GAME_OVER;
 }
 
-/* Reads W / A / S / D and queues the new direction for the next step.
+/* Judges the timing of a W/A/S/D press and adds the bonus score.
+ * Any WASD press counts as a "tap", even one in the direction the snake
+ * is already going, so the player can keep a combo on long straights. */
+static void JudgeTap(Game *game)
+{
+    Judgement j = RhythmJudge(&game->rhythm);
+    if (j == JUDGE_NONE) {
+        return;                     /* this beat was already judged */
+    }
+    int multiplier = RhythmMultiplier(&game->rhythm);
+    if (j == JUDGE_PERFECT) {
+        game->score += SCORE_PERFECT * multiplier;
+        AudioPlaySfx(&game->audio, SFX_PERFECT);
+    } else if (j == JUDGE_GOOD) {
+        game->score += SCORE_GOOD * multiplier;
+    }
+    game->lastJudgement = j;
+    game->lastJudgementBeat = game->rhythm.beat;
+}
+
+/* Reads W / A / S / D: sets the direction for the next step (rhythm
+ * timing never blocks a turn) and judges the timing of the press.
  *
  * GetKeyPressed() returns the keys pressed since the last frame, one per
  * call, in order (0 = none left). Unlike IsKeyPressed(), it does not miss
@@ -69,12 +94,16 @@ static void HandleDirectionInput(Game *game)
 {
     int key = GetKeyPressed();
     while (key != 0) {
+        bool isMove = true;
         switch (key) {
             case KEY_W: SnakeSetDirection(&game->snake, DIR_UP);    break;
             case KEY_A: SnakeSetDirection(&game->snake, DIR_LEFT);  break;
             case KEY_S: SnakeSetDirection(&game->snake, DIR_DOWN);  break;
             case KEY_D: SnakeSetDirection(&game->snake, DIR_RIGHT); break;
-            default: break;
+            default: isMove = false; break;
+        }
+        if (isMove) {
+            JudgeTap(game);
         }
         key = GetKeyPressed();
     }
@@ -101,12 +130,27 @@ static bool WillCollide(const Game *game, GridPos next)
     return SnakeOccupies(&game->snake, next, !eating);  /* itself */
 }
 
+/* Every FOOD_PER_LEVEL food: faster music (= faster snake) and more obstacles. */
+static void LevelUp(Game *game)
+{
+    game->level++;
+    float bpm = BASE_BPM + BPM_PER_LEVEL * (game->level - 1);
+    if (bpm > MAX_BPM) bpm = MAX_BPM;
+    game->rhythm.bpm = bpm;
+    AudioMusicSetBpm(&game->audio, bpm);
+    SpawnObstacles(&game->map, &game->snake, LEVEL_UP_OBSTACLES);
+    game->levelUpBeat = game->rhythm.beat;
+    AudioPlaySfx(&game->audio, SFX_LEVEL_UP);
+}
+
 /* Called after the head moved onto a food cell. */
 static void EatFood(Game *game, GridPos cell)
 {
     bool isBooster = (MapGet(&game->map, cell.x, cell.y) == CELL_BOOSTER_FOOD);
     MapSet(&game->map, cell.x, cell.y, CELL_EMPTY);
     game->foodEaten++;
+    game->score += SCORE_FOOD * RhythmMultiplier(&game->rhythm);
+    AudioPlaySfx(&game->audio, isBooster ? SFX_BOOSTER : SFX_EAT);
 
     if (isBooster) {
         /* The booster TYPE is decided now, with rand(). */
@@ -117,6 +161,9 @@ static void EatFood(Game *game, GridPos cell)
     if (game->foodEaten >= game->foodTarget) {
         EndRound(game, true);
         return;
+    }
+    if (game->foodEaten % FOOD_PER_LEVEL == 0) {
+        LevelUp(game);
     }
     if (!SpawnFood(&game->map, &game->snake)) {
         EndRound(game, true);           /* no room left: the map is full */
@@ -132,6 +179,7 @@ static void HandleCollision(Game *game, long halfBeat)
     if (b->extraLives > 0) {
         b->extraLives--;
         b->freezeUntilHalfBeat = halfBeat + EXTRA_LIFE_FREEZE_BEATS * 2;
+        AudioPlaySfx(&game->audio, SFX_LIFE_LOST);
         return;
     }
     EndRound(game, false);

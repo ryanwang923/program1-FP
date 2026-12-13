@@ -7,6 +7,8 @@
 #include "draw.h"
 #include "config.h"
 
+#include <math.h>
+
 /* ---------- Colors (macros, not global variables) ---------- */
 #define COLOR_GRID_LIGHT  (Color){ 34, 40, 58, 255 }
 #define COLOR_GRID_DARK   (Color){ 28, 33, 48, 255 }
@@ -16,6 +18,7 @@
 #define COLOR_BOOSTER     (Color){ 255, 200, 60, 255 }
 #define COLOR_OBSTACLE    (Color){ 95, 100, 125, 255 }
 #define COLOR_OBSTACLE_HI (Color){ 135, 140, 165, 255 }
+#define COLOR_LABEL       (Color){ 150, 160, 180, 255 }
 
 void DrawComputeLayout(Game *game)
 {
@@ -89,27 +92,118 @@ static void DrawSnake(const Game *game)
     }
 }
 
+/* A small heart made of two circles and a triangle. */
+static void DrawHeart(float x, float y, float size, Color color)
+{
+    float r = size * 0.27f;
+    DrawCircleV((Vector2){ x - r, y }, r, color);
+    DrawCircleV((Vector2){ x + r, y }, r, color);
+    DrawTriangle((Vector2){ x - 2 * r, y + r * 0.3f }, (Vector2){ x, y + size * 0.62f },
+                 (Vector2){ x + 2 * r, y + r * 0.3f }, color);
+}
+
+/* Label in small grey letters with a value below it. */
+static void DrawStat(const char *label, const char *value, int x, Color valueColor)
+{
+    DrawText(label, x, 12, 18, COLOR_LABEL);
+    DrawText(value, x, 34, 34, valueColor);
+}
+
 static void DrawHud(const Game *game)
 {
-    DrawText(TextFormat("Food: %d / %d", game->foodEaten, game->foodTarget),
-             BOARD_MARGIN, 24, 28, RAYWHITE);
-    DrawText(TextFormat("Length: %d", game->snake.length),
-             BOARD_MARGIN + 260, 24, 28, RAYWHITE);
-    DrawText(TextFormat("Lives: %d", game->boosters.extraLives),
-             BOARD_MARGIN + 460, 24, 28, COLOR_FOOD);
-    if (BoosterSpeedActive(&game->boosters, game->rhythm.beat)) {
-        DrawText("SPEED x2", BOARD_MARGIN + 640, 24, 28, COLOR_BOOSTER);
-    }
+    const Rhythm *r = &game->rhythm;
+    DrawStat("SCORE", TextFormat("%d", game->score), BOARD_MARGIN, RAYWHITE);
+    DrawStat("LEVEL", TextFormat("%d  (%.0f BPM)", game->level, r->bpm), BOARD_MARGIN + 190, RAYWHITE);
 
-    /* "Got ..." banner for two beats after picking up a booster. */
-    const Boosters *b = &game->boosters;
-    if (b->hasLastPickup && game->rhythm.beat - b->lastPickupBeat < 2.0) {
-        const char *text = TextFormat("+ %s", BoosterName(b->lastType));
-        int w = MeasureText(text, 40);
-        DrawText(text, (SCREEN_WIDTH - w) / 2, HUD_HEIGHT - 10, 40, COLOR_BOOSTER);
+    /* Food progress bar */
+    int barX = BOARD_MARGIN + 430, barW = 170;
+    DrawText(TextFormat("FOOD %d / %d", game->foodEaten, game->foodTarget), barX, 12, 18, COLOR_LABEL);
+    DrawRectangle(barX, 42, barW, 18, COLOR_GRID_LIGHT);
+    DrawRectangle(barX, 42, barW * game->foodEaten / game->foodTarget, 18, COLOR_FOOD);
+
+    /* Combo and multiplier */
+    int multiplier = RhythmMultiplier(r);
+    Color comboColor = (multiplier >= 4) ? COLOR_BOOSTER : (multiplier >= 2 ? COLOR_SNAKE_HEAD : RAYWHITE);
+    DrawStat("COMBO", TextFormat("%d  x%d", r->combo, multiplier), BOARD_MARGIN + 630, comboColor);
+
+    /* Extra lives as hearts */
+    DrawText("LIVES", SCREEN_WIDTH - BOARD_MARGIN - 110, 12, 18, COLOR_LABEL);
+    for (int i = 0; i < MAX_EXTRA_LIVES; i++) {
+        Color c = (i < game->boosters.extraLives) ? COLOR_FOOD : COLOR_GRID_LIGHT;
+        DrawHeart((float)(SCREEN_WIDTH - BOARD_MARGIN - 95 + i * 34), 46, 26, c);
     }
 }
 
+/* Short messages over the board: judgement, booster pickup, level-up. */
+static void DrawBanners(const Game *game)
+{
+    double beat = game->rhythm.beat;
+    int centerY = (int)game->boardOrigin.y + 10;
+
+    /* PERFECT / GOOD / MISS fades out over 3/4 of a beat. */
+    double age = beat - game->lastJudgementBeat;
+    if (game->lastJudgement != JUDGE_NONE && age >= 0.0 && age < 0.75) {
+        const char *text = "MISS";
+        Color color = COLOR_FOOD;
+        if (game->lastJudgement == JUDGE_PERFECT) { text = "PERFECT"; color = COLOR_BOOSTER; }
+        if (game->lastJudgement == JUDGE_GOOD)    { text = "GOOD";    color = COLOR_SNAKE_HEAD; }
+        float alpha = 1.0f - (float)(age / 0.75);
+        int size = 30 + (int)(10 * alpha);
+        DrawText(text, (SCREEN_WIDTH - MeasureText(text, size)) / 2, centerY, size, Fade(color, alpha));
+    }
+
+    /* Booster pickup, for two beats. */
+    const Boosters *b = &game->boosters;
+    if (b->hasLastPickup && beat - b->lastPickupBeat < 2.0) {
+        const char *text = TextFormat("+ %s", BoosterName(b->lastType));
+        DrawText(text, (SCREEN_WIDTH - MeasureText(text, 36)) / 2, centerY + 46, 36, COLOR_BOOSTER);
+    }
+    if (BoosterSpeedActive(b, beat)) {
+        const char *text = TextFormat("SPEED x2  %.0f", b->speedUntilBeat - beat);
+        DrawText(text, (SCREEN_WIDTH - MeasureText(text, 22)) / 2,
+                 SCREEN_HEIGHT - FOOTER_HEIGHT - 26, 22, COLOR_BOOSTER);
+    }
+
+    /* Level-up, for two beats. */
+    if (game->level > 1 && beat - game->levelUpBeat < 2.0) {
+        const char *text = TextFormat("LEVEL %d!  %.0f BPM", game->level, game->rhythm.bpm);
+        DrawText(text, (SCREEN_WIDTH - MeasureText(text, 48)) / 2, SCREEN_HEIGHT / 2 - 24, 48, RAYWHITE);
+    }
+}
+
+/* Rhythm-game style beat bar at the bottom: ticks slide towards the
+ * centre marker and reach it exactly on the beat. Press on the beat! */
+static void DrawBeatBar(const Game *game)
+{
+    double beat = game->rhythm.beat;
+    float centerX = SCREEN_WIDTH / 2.0f;
+    float y = SCREEN_HEIGHT - FOOTER_HEIGHT / 2.0f;
+    float spacing = 130.0f;     /* pixels per beat */
+    bool speed = BoosterSpeedActive(&game->boosters, beat);
+
+    DrawLineEx((Vector2){ centerX - 3.2f * spacing, y }, (Vector2){ centerX + 3.2f * spacing, y },
+               2.0f, COLOR_GRID_LIGHT);
+
+    /* Ticks for the next few beats (and half beats while speed is on). */
+    long first = (long)floor(beat);
+    for (long k = first; k <= first + 3; k++) {
+        for (int half = 0; half < 2; half++) {
+            if (half == 1 && !speed) continue;
+            double t = k + 0.5 * half - beat;           /* beats until this tick */
+            if (t < -0.05 || t > 3.0) continue;
+            float dx = (float)t * spacing;
+            float h = half ? 10.0f : 18.0f;
+            Color c = Fade(half ? COLOR_BOOSTER : RAYWHITE, 1.0f - (float)t / 3.0f);
+            DrawRectangleRec((Rectangle){ centerX - dx - 3, y - h, 6, 2 * h }, c);
+            DrawRectangleRec((Rectangle){ centerX + dx - 3, y - h, 6, 2 * h }, c);
+        }
+    }
+
+    /* Centre marker pulses on the beat. */
+    float pulse = RhythmPulse(&game->rhythm);
+    DrawCircleLinesV((Vector2){ centerX, y }, 16.0f + 6.0f * pulse, COLOR_SNAKE_HEAD);
+    DrawCircleV((Vector2){ centerX, y }, 6.0f + 6.0f * pulse, Fade(COLOR_SNAKE_HEAD, 0.4f + 0.6f * pulse));
+}
 /* A frame around the board that flashes on every beat. */
 static void DrawBeatFrame(const Game *game)
 {
@@ -128,14 +222,16 @@ static void DrawCountIn(const Game *game)
     if (beat < 0.0 || beat >= COUNT_IN_BEATS + 0.75) {
         return;
     }
+    /* beat 0: READY, then 3, 2, 1, and GO! when the snake starts moving. */
     int beatIndex = (int)beat;
-    int left = COUNT_IN_BEATS - 1 - beatIndex;      /* 3, 2, 1, then GO */
-    const char *text = (left > 0) ? TextFormat("%d", left) : "GO!";
-    if (beatIndex >= COUNT_IN_BEATS) text = "GO!";
+    int left = COUNT_IN_BEATS - beatIndex;
+    const char *text = "GO!";
+    if (beatIndex == 0) text = "READY";
+    else if (left > 0)  text = TextFormat("%d", left);
     int size = (int)(90 + 50 * RhythmPulse(&game->rhythm));
     int w = MeasureText(text, size);
     DrawText(text, (SCREEN_WIDTH - w) / 2, SCREEN_HEIGHT / 2 - size / 2, size,
-             Fade(RAYWHITE, 0.9f));
+             Fade(RAYWHITE, 0.6f));
 }
 
 void DrawPlayfield(const Game *game)
@@ -144,7 +240,9 @@ void DrawPlayfield(const Game *game)
     DrawBoard(game);
     DrawSnake(game);
     DrawHud(game);
+    DrawBeatBar(game);
     if (game->screen == SCREEN_PLAYING) {
+        DrawBanners(game);
         DrawCountIn(game);
     }
 }

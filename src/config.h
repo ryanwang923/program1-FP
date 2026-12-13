@@ -61,6 +61,15 @@
 #define COMBO_FOR_X3        16
 #define COMBO_FOR_X4        32
 
+/* ---------- Score and levels ---------- */
+#define SCORE_FOOD          100     /* per food, times the combo multiplier */
+#define SCORE_PERFECT       20      /* per PERFECT tap, times the multiplier */
+#define SCORE_GOOD          10      /* per GOOD tap, times the multiplier */
+#define FOOD_PER_LEVEL      4       /* food needed for the next level */
+#define BPM_PER_LEVEL       10.0f   /* each level makes the music this much faster */
+#define MAX_BPM             150.0f  /* tempo never goes above this */
+#define LEVEL_UP_OBSTACLES  2       /* obstacles added at each level-up */
+
 /* ---------- Food and win condition ---------- */
 /* The player wins after eating `target` pieces of food, where
  * target = (map cells / WIN_CELLS_PER_FOOD), limited to [WIN_FOOD_MIN, WIN_FOOD_MAX].

@@ -65,6 +65,11 @@ typedef struct {
     /* Progress of the current round */
     int foodEaten;      /* food eaten this round */
     int foodTarget;     /* food needed to win (depends on map size) */
+    int score;
+    int level;          /* starts at 1; higher level = faster music */
+    double levelUpBeat; /* beat of the last level-up (for the banner) */
+    Judgement lastJudgement;   /* last PERFECT / GOOD / MISS, for display */
+    double lastJudgementBeat;
     long lastHalfBeat;  /* last half-beat the step scheduler handled */
 
     /* Layout, recomputed whenever the map size changes */
