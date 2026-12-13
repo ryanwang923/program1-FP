@@ -96,11 +96,17 @@ chosen with `rand() % 3`**:
   cause is shown.
 - **Synthesized sound effects** for eating, boosters, perfect taps, level-up,
   lost lives, crashes and winning.
-- **Game feel:** smooth (eased) movement between cells; snake with shadow,
-  outline, taper, pattern and a head that blinks and flicks its tongue on the
-  beat; shiny apples, spinning gems and cracked stone blocks (all drawn in
-  code); particle bursts, screen shake, flashing board frame, rhythm-game
-  beat bar; a readable TrueType font.
+- **Glowing snake and dynamic lighting:** the snake is the only light in a
+  dark arena. Its equal-width body glows (warm orange, cyan during Speed),
+  the board around it is lit, and every obstacle and fruit casts a soft
+  shadow away from the head. Food glows a little so it can be found in the
+  dark.
+- **Bearded-dragon head** (an original drawing made from shapes): spiky beard,
+  blinking eyes, and a mouth that opens on every beat (wide open after a crash).
+- **Game feel:** smooth (eased) movement between cells; shiny apples,
+  spinning gems and five kinds of obstacles (all drawn in code); particle
+  bursts, screen shake, flashing board frame, rhythm-game beat bar; a
+  readable TrueType font.
 - **Audio calibration** (`[` / `]`) for speaker / browser delay.
 - **High score** saved to a file (desktop) or `localStorage` (web).
 - **Pause menu**, count-in, judgement / booster / level-up banners.
@@ -157,7 +163,8 @@ src/
   audio.c/.h   music synthesizer (AudioStream) + sound effects
   effects.c/.h particles and screen shake
   draw.c/.h    board, snake, HUD and beat bar drawing
-  sprites.c/.h apple, gem and the five obstacle drawings (made from shapes)
+  lighting.c/.h light map (darkness, light, shadows) and glow map
+  sprites.c/.h apple, gem, obstacles and the dragon head (made from shapes)
   theme.c/.h   board colors and obstacle type of each level
   ui_text.c/.h text drawing with the TrueType font
   storage.c/.h high score (file / localStorage)
@@ -187,6 +194,9 @@ for example:
 | `FOOD_PER_LEVEL` | 3 | food needed to clear a level |
 | `LEVELS_TO_WIN` | 5 | levels to clear for a win |
 | `OBSTACLE_GROWTH_PERCENT` | 2 | % of the cells added as obstacles per level |
+| `LIGHT_AMBIENT` | 115 | brightness of the dark (0 = black, 255 = no lighting) |
+| `LIGHT_RADIUS_CELLS` | 8 | how far the snake's light reaches, in cells |
+| `SNAKE_BODY_WIDTH` | 0.56 | body width as a fraction of a cell |
 | `SPEED_BOOST_BEATS` | 8 | how long the Speed Booster lasts |
 | `SIZE_REDUCER_AMOUNT` | 3 | segments removed by the Size Reducer |
 | `BOOSTER_FOOD_CHANCE` | 30 | % of food that is booster food |

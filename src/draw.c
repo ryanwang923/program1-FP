@@ -14,17 +14,18 @@
 
 /* ---------- Colors (macros, not global variables) ---------- */
 #define COLOR_BAR_BACK    (Color){ 33, 39, 56, 255 }
-#define COLOR_SNAKE_HEAD  (Color){ 130, 235, 110, 255 }
-#define COLOR_SNAKE_TAIL  (Color){ 40, 140, 80, 255 }
-#define COLOR_SNAKE_LINE  (Color){ 18, 60, 35, 255 }
-#define COLOR_SNAKE_SHADOW (Color){ 14, 16, 24, 255 }
-#define COLOR_TONGUE      (Color){ 235, 60, 90, 255 }
+#define COLOR_SNAKE_HEAD  (Color){ 130, 235, 110, 255 }   /* UI accent (beat bar, frame) */
+#define COLOR_BODY_HOT    (Color){ 255, 246, 222, 255 }   /* body next to the head */
+#define COLOR_BODY_COOL   (Color){ 214, 196, 172, 255 }   /* body at the tail */
+#define COLOR_SPEED_HOT   (Color){ 210, 248, 255, 255 }
+#define COLOR_SPEED_COOL  (Color){ 90, 140, 185, 255 }
+#define COLOR_GLOW        (Color){ 255, 160, 70, 255 }    /* halo around the body */
+#define COLOR_GLOW_SPEED  (Color){ 70, 200, 255, 255 }
+#define COLOR_LIGHT       (Color){ 255, 238, 214, 255 }   /* light thrown on the board */
 #define COLOR_FOOD        (Color){ 255, 80, 90, 255 }
 #define COLOR_BOOSTER     (Color){ 255, 200, 60, 255 }
 #define COLOR_LABEL       (Color){ 150, 160, 180, 255 }
-#define COLOR_SPEED       (Color){ 120, 230, 255, 255 }
-#define COLOR_SPEED_TAIL  (Color){ 40, 110, 200, 255 }
-#define COLOR_SPEED_LINE  (Color){ 15, 40, 80, 255 }
+
 
 void DrawComputeLayout(Game *game)
 {
@@ -204,27 +205,18 @@ static Vector2 SegmentCenter(const Game *game, int i, float progress)
 }
 
 
-/* Body thickness at segment i: thick behind the head, thin at the tail. */
-static float BodyThickness(const Game *game, int i)
-{
-    int last = game->snake.length - 1;
-    float t = (last > 0) ? (float)i / (float)last : 0.0f;
-    return game->cellSize * (0.78f - 0.34f * t);
-}
-
-/* Body color at segment i: bright near the head, darker towards the tail. */
+/* Body color at segment i: glowing warm white behind the head, fading
+ * to a dimmer grey-beige at the tail (cyan while the Speed Booster runs). */
 static Color BodyColor(const Game *game, int i, bool speed)
 {
     int last = game->snake.length - 1;
     float t = (last > 0) ? (float)i / (float)last : 0.0f;
-    Color head = speed ? COLOR_SPEED : COLOR_SNAKE_HEAD;
-    Color tail = speed ? COLOR_SPEED_TAIL : COLOR_SNAKE_TAIL;
-    return MixColor(head, tail, t);
+    return speed ? MixColor(COLOR_SPEED_HOT, COLOR_SPEED_COOL, t)
+                 : MixColor(COLOR_BODY_HOT, COLOR_BODY_COOL, t);
 }
 
 /* A piece of tube from a (width wa) to b (width wb): a trapezoid made of
- * two triangles, with round ends. Different widths at both ends make the
- * body taper smoothly instead of in steps. */
+ * two triangles, with round ends. */
 static void DrawTaper(Vector2 a, Vector2 b, float wa, float wb, Color color)
 {
     float dx = b.x - a.x, dy = b.y - a.y;
@@ -242,132 +234,179 @@ static void DrawTaper(Vector2 a, Vector2 b, float wa, float wb, Color color)
     DrawCircleV(b, wb / 2, color);
 }
 
-/* One layer of the body: a tapered tube piece between every two
- * neighbouring segment centres, so the body is one smooth tube.
- * Called several times with different offsets / widths / colors. */
-static void DrawBodyLayer(const Game *game, float progress, Vector2 offset,
-                          float extraWidth, float widthScale, int colorMode, bool speed)
+/* The body as one tube of equal width: a piece between every two
+ * neighbouring segment centres (every segment is exactly one cell long).
+ * colorMode: 0 = one color, 1 = body gradient, 2 = gradient mixed with white. */
+static void DrawBodyPath(const Game *game, float progress, float width, Color color,
+                         int colorMode, bool speed)
 {
     for (int i = game->snake.length - 1; i >= 1; i--) {
         Vector2 a = SegmentCenter(game, i, progress);
         Vector2 b = SegmentCenter(game, i - 1, progress);
-        a.x += offset.x; a.y += offset.y;
-        b.x += offset.x; b.y += offset.y;
-        float wa = BodyThickness(game, i) * widthScale + extraWidth;
-        float wb = BodyThickness(game, i - 1) * widthScale + extraWidth;
-        Color c = COLOR_SNAKE_SHADOW;                           /* colorMode 0 */
-        if (colorMode == 1) c = speed ? COLOR_SPEED_LINE : COLOR_SNAKE_LINE;
-        if (colorMode == 2) c = BodyColor(game, i, speed);
-        if (colorMode == 3) c = MixColor(BodyColor(game, i, speed), WHITE, 0.3f);
-        DrawTaper(a, b, wa, wb, c);
+        Color c = color;
+        if (colorMode == 1) c = BodyColor(game, i, speed);
+        if (colorMode == 2) c = MixColor(BodyColor(game, i, speed), WHITE, 0.55f);
+        DrawTaper(a, b, width, width, c);
     }
 }
 
-static void DrawSnakeHead(const Game *game, Vector2 head, bool speed)
+/* Unit vector of the snake's moving direction. */
+static Vector2 SnakeForward(const Game *game)
 {
-    const Snake *s = &game->snake;
-    float cs = (float)game->cellSize;
-    float pulse = RhythmPulse(&game->rhythm);
-    float r = cs * (0.42f + 0.05f * pulse);       /* swells a little on the beat */
-
-    Vector2 fwd = { 0, 0 };
-    switch (s->dir) {
-        case DIR_UP:    fwd = (Vector2){ 0, -1 }; break;
-        case DIR_DOWN:  fwd = (Vector2){ 0, 1 };  break;
-        case DIR_LEFT:  fwd = (Vector2){ -1, 0 }; break;
-        case DIR_RIGHT: fwd = (Vector2){ 1, 0 };  break;
-    }
-    Vector2 side = { -fwd.y, fwd.x };
-    Vector2 snout = { head.x + fwd.x * cs * 0.14f, head.y + fwd.y * cs * 0.14f };
-
-    /* Tongue: flicks out on every second beat, under the head. */
-    double beatPart = game->rhythm.beat - floor(game->rhythm.beat);
-    if (game->rhythm.beat > 0 && (long)floor(game->rhythm.beat) % 2 == 0 && beatPart < 0.3) {
-        Vector2 t0 = { head.x + fwd.x * r, head.y + fwd.y * r };
-        Vector2 t1 = { t0.x + fwd.x * cs * 0.25f, t0.y + fwd.y * cs * 0.25f };
-        float tw = fmaxf(1.5f, cs * 0.05f);
-        DrawLineEx(t0, t1, tw, COLOR_TONGUE);
-        for (int k = -1; k <= 1; k += 2) {
-            Vector2 fork = { t1.x + (fwd.x + side.x * k) * cs * 0.08f,
-                             t1.y + (fwd.y + side.y * k) * cs * 0.08f };
-            DrawLineEx(t1, fork, tw, COLOR_TONGUE);
-        }
-    }
-
-    /* Shadow, outline, then the head itself (round back + narrower snout). */
-    DrawCircleV((Vector2){ head.x + cs * 0.08f, head.y + cs * 0.12f }, r, COLOR_SNAKE_SHADOW);
-    Color line = speed ? COLOR_SPEED_LINE : COLOR_SNAKE_LINE;
-    DrawCircleV(head, r + cs * 0.04f, line);
-    DrawCircleV(snout, r * 0.82f + cs * 0.04f, line);
-    Color color = speed ? COLOR_SPEED : COLOR_SNAKE_HEAD;
-    DrawCircleV(head, r, color);
-    DrawCircleV(snout, r * 0.82f, color);
-    /* Light from the top-left: a soft highlight. */
-    DrawCircleGradient((Vector2){ head.x - r * 0.3f, head.y - r * 0.3f }, r * 0.7f,
-                       Fade(WHITE, 0.45f), Fade(WHITE, 0.0f));
-
-    /* Nostrils */
-    for (int k = -1; k <= 1; k += 2) {
-        Vector2 n = { snout.x + fwd.x * r * 0.55f + side.x * cs * 0.07f * k,
-                      snout.y + fwd.y * r * 0.55f + side.y * cs * 0.07f * k };
-        DrawCircleV(n, fmaxf(1.0f, cs * 0.025f), line);
-    }
-
-    /* Eyes, with a glint. They blink for a moment every few seconds. */
-    bool blink = fmod(GetTime(), 3.7) < 0.12;
-    for (int k = -1; k <= 1; k += 2) {
-        Vector2 eye = { head.x + fwd.x * cs * 0.06f + side.x * cs * 0.2f * k,
-                        head.y + fwd.y * cs * 0.06f + side.y * cs * 0.2f * k };
-        if (blink) {
-            DrawLineEx((Vector2){ eye.x - side.x * cs * 0.1f, eye.y - side.y * cs * 0.1f },
-                       (Vector2){ eye.x + side.x * cs * 0.1f, eye.y + side.y * cs * 0.1f },
-                       fmaxf(1.5f, cs * 0.04f), line);
-            continue;
-        }
-        DrawCircleV(eye, cs * 0.12f, RAYWHITE);
-        Vector2 pupil = { eye.x + fwd.x * cs * 0.04f, eye.y + fwd.y * cs * 0.04f };
-        DrawCircleV(pupil, cs * 0.07f, (Color){ 20, 20, 30, 255 });
-        DrawCircleV((Vector2){ pupil.x - cs * 0.025f, pupil.y - cs * 0.025f },
-                    fmaxf(1.0f, cs * 0.025f), WHITE);
+    switch (game->snake.dir) {
+        case DIR_UP:    return (Vector2){ 0, -1 };
+        case DIR_DOWN:  return (Vector2){ 0, 1 };
+        case DIR_LEFT:  return (Vector2){ -1, 0 };
+        default:        return (Vector2){ 1, 0 };
     }
 }
 
-/* Draws the snake: shadow, dark outline, colored body, a lighter stripe
- * along the back (light from the top-left), a diamond pattern, and the head. */
+/* True while the snake is hidden in its "blink" after losing a life. */
+static bool SnakeHidden(const Game *game)
+{
+    bool frozen = game->lastHalfBeat < game->boosters.freezeUntilHalfBeat;
+    return frozen && ((int)(GetTime() * 10) % 2 == 0);
+}
+
+/* The snake itself (drawn after the light, because it is the light
+ * source): an equal-width glowing body with a hot centre line, and the
+ * bearded-dragon head, which opens its mouth on the beat. */
 static void DrawSnake(const Game *game)
 {
-    /* Blink while frozen after using an extra life. */
-    bool frozen = game->lastHalfBeat < game->boosters.freezeUntilHalfBeat;
-    if (frozen && ((int)(GetTime() * 10) % 2 == 0)) {
+    if (SnakeHidden(game)) {
         return;
     }
-
-    const Snake *s = &game->snake;
     float cs = (float)game->cellSize;
     float progress = StepProgress(game);
     bool speed = BoosterSpeedActive(&game->boosters, game->rhythm.beat);
+    float width = cs * SNAKE_BODY_WIDTH;
+
+    DrawBodyPath(game, progress, width, WHITE, 1, speed);           /* body */
+    DrawBodyPath(game, progress, width * 0.38f, WHITE, 2, speed);   /* hot centre */
+
+    float pulse = RhythmPulse(&game->rhythm);
+    bool crashed = (game->screen == SCREEN_GAME_OVER);
+    float mouth = crashed ? 1.0f : pulse;       /* "oops!" after a crash */
+    bool blink = !crashed && fmod(GetTime(), 3.7) < 0.12;
+    SpriteLizardHead(SegmentCenter(game, 0, progress), SnakeForward(game),
+                     cs * (1.0f + 0.06f * pulse), mouth, blink);
+}
+
+/* ---------- Light and glow maps (see lighting.h) ---------- */
+
+/* The box that casts a shadow for the object in cell (x, y), or a box of
+ * width 0 if the cell is empty, and in *gap how far behind it the shadow
+ * starts. Obstacles fill most of the cell; food is small and round, so
+ * its shadow starts after a gap (otherwise it would darken half the apple).
+ * Obstacles that are still popping in are smaller. */
+static Rectangle ShadowBox(const Game *game, int x, int y, float *gap)
+{
+    float cs = (float)game->cellSize;
+    float size = 0.0f;
+    *gap = 0.0f;
+    switch (MapGet(&game->map, x, y)) {
+        case CELL_OBSTACLE:
+            size = 0.7f * ObstaclePopScale(game, x, y);
+            *gap = cs * 0.12f;
+            break;
+        case CELL_FOOD:
+        case CELL_BOOSTER_FOOD:
+            size = 0.3f;
+            *gap = cs * 0.25f;
+            break;
+        default: break;
+    }
+    Vector2 c = DrawCellCenter(game, (GridPos){ x, y });
+    return (Rectangle){ c.x - cs * size / 2, c.y - cs * size / 2, cs * size, cs * size };
+}
+
+/* Light map: dark grey everywhere, a big soft light at the head, shadows
+ * behind every object near it, then small lights at the food and at every
+ * body segment (added after the shadows, so they are never blocked). */
+static void BuildLightMap(const Game *game, Camera2D camera)
+{
+    float cs = (float)game->cellSize;
+    float progress = StepProgress(game);
     Vector2 head = SegmentCenter(game, 0, progress);
+    float reach = fmaxf(cs * LIGHT_RADIUS_CELLS, LIGHT_RADIUS_MIN_PX);
+    Color ambient = { LIGHT_AMBIENT, LIGHT_AMBIENT, LIGHT_AMBIENT, 255 };
 
-    if (speed) {        /* a glow around the head while the Speed Booster runs */
-        BeginBlendMode(BLEND_ADDITIVE);
-        DrawCircleGradient(head, cs * 1.2f, Fade(COLOR_SPEED, 0.35f), Fade(COLOR_SPEED, 0.0f));
-        EndBlendMode();
+    LightingBegin(game->light.lightMap, camera, ambient);
+
+    BeginBlendMode(BLEND_ADDITIVE);
+    DrawCircleGradient(head, reach, COLOR_LIGHT, Fade(COLOR_LIGHT, 0.0f));
+    EndBlendMode();
+
+    for (int y = 0; y < game->map.height; y++) {
+        for (int x = 0; x < game->map.width; x++) {
+            float gap;
+            Rectangle box = ShadowBox(game, x, y, &gap);
+            if (box.width <= 0.0f) continue;
+            float dx = box.x - head.x, dy = box.y - head.y;
+            if (dx * dx + dy * dy > reach * reach) continue;   /* out of the light */
+            LightingDrawShadow(head, box, gap, reach, ambient);
+        }
     }
 
-    Vector2 none = { 0, 0 };
-    DrawBodyLayer(game, progress, (Vector2){ cs * 0.08f, cs * 0.12f }, 0, 1.0f, 0, speed); /* shadow */
-    DrawBodyLayer(game, progress, none, cs * 0.08f, 1.0f, 1, speed);                       /* outline */
-    DrawBodyLayer(game, progress, none, 0, 1.0f, 2, speed);                                /* body */
-    DrawBodyLayer(game, progress, (Vector2){ -cs * 0.07f, -cs * 0.07f }, 0, 0.32f, 3, speed); /* shine */
-
-    /* Diamond pattern on every second segment (not on the thin tail tip). */
-    for (int i = 2; i < s->length - 1; i += 2) {
-        Vector2 p = SegmentCenter(game, i, progress);
-        Color c = MixColor(BodyColor(game, i, speed), COLOR_SNAKE_LINE, 0.45f);
-        DrawPoly(p, 4, BodyThickness(game, i) * 0.2f, 0.0f, c);
+    BeginBlendMode(BLEND_ADDITIVE);
+    /* Food glows a little by itself, so it can be found in the dark. */
+    for (int y = 0; y < game->map.height; y++) {
+        for (int x = 0; x < game->map.width; x++) {
+            CellType cell = MapGet(&game->map, x, y);
+            if (cell == CELL_FOOD || cell == CELL_BOOSTER_FOOD) {
+                DrawCircleGradient(DrawCellCenter(game, (GridPos){ x, y }), cs * 1.3f,
+                                   Fade(COLOR_LIGHT, 0.55f), Fade(COLOR_LIGHT, 0.0f));
+            }
+        }
     }
+    for (int i = 1; i < game->snake.length; i++) {
+        DrawCircleGradient(SegmentCenter(game, i, progress), cs * 1.7f,
+                           Fade(COLOR_LIGHT, 0.6f), Fade(COLOR_LIGHT, 0.0f));
+    }
+    EndBlendMode();
 
-    DrawSnakeHead(game, head, speed);
+    /* The walls stop the light: everything outside the board's frame
+     * (8 px around the board) goes back to the ambient darkness. */
+    float left = game->boardOrigin.x - 8, top = game->boardOrigin.y - 8;
+    float right = game->boardOrigin.x + cs * game->map.width + 8;
+    float bottom = game->boardOrigin.y + cs * game->map.height + 8;
+    float big = (float)(SCREEN_WIDTH + SCREEN_HEIGHT);
+    DrawRectangleRec((Rectangle){ -big, -big, 3 * big, top + big }, ambient);            /* above */
+    DrawRectangleRec((Rectangle){ -big, bottom, 3 * big, big }, ambient);                /* below */
+    DrawRectangleRec((Rectangle){ -big, top, left + big, bottom - top }, ambient);       /* left */
+    DrawRectangleRec((Rectangle){ right, top, big, bottom - top }, ambient);             /* right */
+
+    LightingEnd();
+}
+
+/* Glow map: soft round "spots" of light (gradient circles) placed every
+ * half cell along the body. They overlap, so together they form one smooth
+ * halo around the whole body. The map starts black; it is later ADDED to the
+ * screen, so black adds nothing and the spots add their color. */
+static void BuildGlowMap(const Game *game, Camera2D camera)
+{
+    LightingBegin(game->light.glowMap, camera, BLACK);
+    if (!SnakeHidden(game)) {
+        float cs = (float)game->cellSize;
+        float progress = StepProgress(game);
+        bool speed = BoosterSpeedActive(&game->boosters, game->rhythm.beat);
+        Color glow = speed ? COLOR_GLOW_SPEED : COLOR_GLOW;
+        for (int i = game->snake.length - 1; i >= 0; i--) {
+            Vector2 p = SegmentCenter(game, i, progress);
+            Vector2 spots[2] = { p, p };
+            if (i > 0) {                    /* halfway to the next segment */
+                Vector2 q = SegmentCenter(game, i - 1, progress);
+                spots[1] = (Vector2){ (p.x + q.x) / 2, (p.y + q.y) / 2 };
+            }
+            for (int k = 0; k < 2; k++) {
+                DrawCircleGradient(spots[k], cs * 1.6f, Fade(glow, 0.28f), Fade(glow, 0.0f));
+                DrawCircleGradient(spots[k], cs * 0.75f, Fade(glow, 0.4f), Fade(glow, 0.0f));
+            }
+        }
+        Vector2 head = SegmentCenter(game, 0, progress);
+        DrawCircleGradient(head, cs * 2.0f, Fade(glow, 0.45f), Fade(glow, 0.0f));
+    }
+    LightingEnd();
 }
 /* Red marker on what the snake hit: the edge between the head and the
  * crash cell, plus a cross on the cell if it is inside the map. Shown
@@ -560,9 +599,20 @@ void DrawPlayfield(const Game *game)
     camera.offset = game->fx.shakeOffset;
     camera.zoom = 1.0f;
 
+    /* 1. Off-screen: how the board is lit, and the snake's glow. */
+    BuildLightMap(game, camera);
+    BuildGlowMap(game, camera);
+
+    /* 2. The board and everything on it, then the light over it. */
     BeginMode2D(camera);
     DrawBeatFrame(game);
     DrawBoard(game);
+    EndMode2D();
+    LightingApplyLight(&game->light);
+    LightingApplyGlow(&game->light);
+
+    /* 3. Things that give light themselves are drawn on top, unlit. */
+    BeginMode2D(camera);
     DrawSnake(game);
     DrawCrashMarker(game);
     EffectsDraw(&game->fx);

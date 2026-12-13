@@ -80,10 +80,19 @@ Show each rule in code and then in the game:
   `ThemeForLevel` in `theme.c` (a switch, not a global table) picks the
   board colors and obstacle type; `draw.c` fades the colors (`ThemeFade`)
   and pops the obstacles in (`ObstaclePopScale`).
+- **Lighting** — `lighting.c` + `BuildLightMap` / `BuildGlowMap` in `draw.c`.
+  Two small off-screen pictures (RenderTextures, stored in `Game.light`):
+  the light map starts dark grey, gets a soft light at the head, black-ish
+  shadow shapes behind objects (`LightingDrawShadow`: the edges that face
+  away from the light are stretched away from it) and small lights along
+  the body; it is drawn over the board with MULTIPLY blending. The glow map
+  (soft spots along the body) is ADDED on top. Then the snake is drawn
+  unlit, because it is the light source. `DrawPlayfield` shows the order.
 - **Game feel** — `draw.c` → `StepProgress` / `PreviousCell` (smooth movement
-  from the ring buffer), `DrawTaper` (tapered body from two triangles),
-  `sprites.c` (apple / gem / stone built from shapes), `effects.c`
-  (particles, shake via `Camera2D`), beat bar `DrawBeatBar`.
+  from the ring buffer), `DrawBodyPath` (equal-width body, one piece per
+  cell), `sprites.c` (food, obstacles and `SpriteLizardHead`, all built from
+  shapes), `effects.c` (particles, shake via `Camera2D`), beat bar
+  `DrawBeatBar`.
 - **Font** — `ui_text.c`: TrueType font loaded at two sizes, stored in the
   `Game` struct (no globals).
 - **Tests** — run `mingw32-make test`.
@@ -92,7 +101,8 @@ Show each rule in code and then in the game:
 1. Open `src/config.h`.
 2. Change one value, e.g. `BASE_BPM` from `100.0f` to `140.0f`
    (or `FOOD_PER_LEVEL` 3 → 1 to level up on every food,
-   `SPEED_BOOST_BEATS` 8 → 16, or `SIZE_REDUCER_AMOUNT` 3 → 6).
+   `SPEED_BOOST_BEATS` 8 → 16, or `SIZE_REDUCER_AMOUNT` 3 → 6;
+   very visible: `LIGHT_AMBIENT` 115 → 40 for a much darker arena).
 3. Run `mingw32-make run` — the snake (and the music) is now faster.
 
 ## 9:30 – 10:00 AI usage
