@@ -80,8 +80,8 @@
 #define SCORE_PERFECT       20      /* per PERFECT tap, times the multiplier */
 #define SCORE_GOOD          10      /* per GOOD tap, times the multiplier */
 #define FOOD_PER_LEVEL      3       /* food needed to clear a level */
-#define BPM_PER_LEVEL       10.0f   /* each level makes the music this much faster */
-#define MAX_BPM             150.0f  /* tempo never goes above this */
+#define BPM_PER_LEVEL       14.0f   /* each level makes the music this much faster */
+#define MAX_BPM             160.0f  /* tempo never goes above this */
 
 /* ---------- Win condition ---------- */
 /* The player wins after clearing LEVELS_TO_WIN levels (FOOD_PER_LEVEL food
@@ -118,6 +118,10 @@
 #define SHAKE_BOOSTER   8.0f
 #define SHAKE_LEVEL_UP  6.0f
 #define SHAKE_CRASH     16.0f
+
+/* ---------- Sparkle stars around the head after eating ---------- */
+#define SPARKLES_FOOD     4     /* stars after normal food */
+#define SPARKLES_BOOSTER  7     /* stars after booster food */
 
 /* ---------- Obstacles ---------- */
 /* Every level has new obstacles at new random positions, and more of them:
