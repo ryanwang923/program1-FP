@@ -24,6 +24,21 @@
 #define STONE_TOP     (Color){ 102, 108, 136, 255 }
 #define STONE_TOP_HI  (Color){ 128, 134, 164, 255 }
 #define STONE_CRACK   (Color){ 70, 74, 98, 255 }
+#define ROCK_DARK     (Color){ 92, 62, 44, 255 }
+#define ROCK_MID      (Color){ 130, 90, 62, 255 }
+#define ROCK_LIGHT    (Color){ 168, 124, 88, 255 }
+#define ICE_DARK      (Color){ 90, 160, 210, 255 }
+#define ICE_MID       (Color){ 150, 215, 245, 255 }
+#define ICE_LIGHT     (Color){ 225, 248, 255, 255 }
+#define TRUNK_BROWN   (Color){ 92, 60, 38, 255 }
+#define LEAVES_DARK   (Color){ 190, 72, 38, 255 }
+#define LEAVES_MID    (Color){ 230, 120, 45, 255 }
+#define LEAVES_LIGHT  (Color){ 250, 178, 70, 255 }
+#define BASALT_DARK   (Color){ 70, 58, 62, 255 }
+#define BASALT_MID    (Color){ 104, 88, 92, 255 }
+#define BASALT_LIGHT  (Color){ 140, 122, 124, 255 }
+#define LAVA_ORANGE   (Color){ 255, 120, 30, 255 }
+#define LAVA_YELLOW   (Color){ 255, 220, 90, 255 }
 
 void SpriteShadow(Vector2 center, float radiusX, float radiusY, float alpha)
 {
@@ -36,6 +51,18 @@ void SpriteTriangle(Vector2 a, Vector2 b, Vector2 c, Color color)
      * the other one is skipped by raylib (back-face culling). */
     DrawTriangle(a, b, c, color);
     DrawTriangle(a, c, b, color);
+}
+
+/* A pseudo-random number 0..1 from a cell position and a salt. The same
+ * cell always gives the same numbers, so each obstacle has its own shape
+ * that does not change between frames (no rand() state is used). */
+static float CellRandom(int x, int y, unsigned int salt)
+{
+    unsigned int h = ((unsigned int)x * 73856093u) ^ ((unsigned int)y * 19349663u) ^ (salt * 83492791u);
+    h ^= h >> 13;
+    h *= 0x5bd1e995u;
+    h ^= h >> 15;
+    return (float)(h % 1000u) / 1000.0f;
 }
 
 /* A soft round glow, added on top of what is already drawn
@@ -136,4 +163,142 @@ void SpriteStone(Rectangle cell, int x, int y)
     float thick = fmaxf(1.0f, cs * 0.04f);
     DrawLineEx(c0, c1, thick, STONE_CRACK);
     DrawLineEx(c1, c2, thick, STONE_CRACK);
+}
+
+/* Canyon: a round, lumpy boulder made of three overlapping circles,
+ * shaded dark at the bottom and light at the top-left. */
+static void SpriteBoulder(Rectangle cell, int x, int y)
+{
+    float cs = cell.width;
+    Vector2 c = { cell.x + cs / 2, cell.y + cs * 0.55f };
+    float r = cs * 0.34f;
+    float lean = (CellRandom(x, y, 1) - 0.5f) * cs * 0.12f;    /* each rock leans differently */
+
+    SpriteShadow((Vector2){ c.x + cs * 0.05f, c.y + r * 0.75f }, r * 1.2f, r * 0.35f, 0.45f);
+    Vector2 parts[3] = { { c.x - r * 0.45f + lean, c.y + r * 0.1f },
+                         { c.x + r * 0.45f + lean, c.y + r * 0.15f },
+                         { c.x + lean * 0.5f, c.y - r * 0.3f } };
+    for (int i = 0; i < 3; i++) DrawCircleV(parts[i], r * 0.78f, ROCK_DARK);
+    for (int i = 0; i < 3; i++) DrawCircleV((Vector2){ parts[i].x - r * 0.08f, parts[i].y - r * 0.1f },
+                                            r * 0.66f, ROCK_MID);
+    DrawCircleV((Vector2){ parts[2].x - r * 0.2f, parts[2].y - r * 0.25f }, r * 0.3f, ROCK_LIGHT);
+    /* a small pebble next to it */
+    float side = (CellRandom(x, y, 2) < 0.5f) ? -1.0f : 1.0f;
+    DrawCircleV((Vector2){ c.x + side * r * 1.05f, c.y + r * 0.55f }, r * 0.2f, ROCK_DARK);
+}
+
+/* Frozen lake: a cluster of three ice shards. Each shard is two triangles
+ * (a light left face and a darker right face), so it looks faceted. */
+static void SpriteIce(Rectangle cell, int x, int y)
+{
+    float cs = cell.width;
+    Vector2 base = { cell.x + cs / 2, cell.y + cs * 0.82f };
+
+    BeginBlendMode(BLEND_ADDITIVE);
+    DrawCircleGradient((Vector2){ base.x, base.y - cs * 0.3f }, cs * 0.55f,
+                       Fade(ICE_MID, 0.18f), Fade(ICE_MID, 0.0f));
+    EndBlendMode();
+    SpriteShadow((Vector2){ base.x, base.y }, cs * 0.36f, cs * 0.09f, 0.4f);
+
+    /* offsets, heights and widths of the three shards (back to front) */
+    float dx[3] = { -0.2f, 0.2f, 0.0f };
+    float height[3] = { 0.5f, 0.45f, 0.68f };
+    float width[3] = { 0.13f, 0.12f, 0.16f };
+    for (int i = 0; i < 3; i++) {
+        float h = cs * height[i] * (0.85f + 0.3f * CellRandom(x, y, 10u + (unsigned int)i));
+        float w = cs * width[i];
+        float tilt = (CellRandom(x, y, 20u + (unsigned int)i) - 0.5f) * cs * 0.15f + dx[i] * cs * 0.4f;
+        Vector2 b = { base.x + dx[i] * cs, base.y - cs * 0.02f * i };
+        Vector2 tip = { b.x + tilt, b.y - h };
+        Vector2 left = { b.x - w, b.y - h * 0.15f }, right = { b.x + w, b.y - h * 0.15f };
+        Vector2 bottom = { b.x, b.y };
+        SpriteTriangle(left, tip, bottom, ICE_LIGHT);
+        SpriteTriangle(bottom, tip, right, ICE_MID);
+        DrawLineEx(left, tip, 1.5f, ICE_DARK);
+        DrawLineEx(tip, right, 1.5f, ICE_DARK);
+    }
+}
+
+/* Autumn forest: a tree with a trunk and a round orange crown. */
+static void SpriteTree(Rectangle cell, int x, int y)
+{
+    float cs = cell.width;
+    Vector2 c = { cell.x + cs / 2, cell.y + cs / 2 };
+    float r = cs * 0.3f;
+    float sway = (CellRandom(x, y, 3) - 0.5f) * cs * 0.08f;
+
+    SpriteShadow((Vector2){ c.x + cs * 0.06f, c.y + cs * 0.36f }, cs * 0.34f, cs * 0.1f, 0.45f);
+    DrawRectangleRec((Rectangle){ c.x - cs * 0.06f, c.y, cs * 0.12f, cs * 0.36f }, TRUNK_BROWN);
+
+    Vector2 crown = { c.x + sway, c.y - cs * 0.1f };
+    Vector2 parts[3] = { { crown.x - r * 0.55f, crown.y + r * 0.2f },
+                         { crown.x + r * 0.55f, crown.y + r * 0.2f },
+                         { crown.x, crown.y - r * 0.35f } };
+    for (int i = 0; i < 3; i++) DrawCircleV(parts[i], r * 0.75f, LEAVES_DARK);
+    for (int i = 0; i < 3; i++) DrawCircleV((Vector2){ parts[i].x - r * 0.08f, parts[i].y - r * 0.1f },
+                                            r * 0.6f, LEAVES_MID);
+    DrawCircleV((Vector2){ parts[2].x - r * 0.25f, parts[2].y - r * 0.2f }, r * 0.28f, LEAVES_LIGHT);
+    /* a few falling-leaf dots */
+    for (int i = 0; i < 2; i++) {
+        Vector2 leaf = { crown.x + (CellRandom(x, y, 30u + (unsigned int)i) - 0.5f) * cs * 0.9f,
+                         c.y + cs * (0.15f + 0.2f * CellRandom(x, y, 40u + (unsigned int)i)) };
+        DrawCircleV(leaf, fmaxf(1.0f, cs * 0.035f), LEAVES_MID);
+    }
+}
+
+/* Volcano: a dark basalt rock with glowing cracks that pulse on the beat. */
+static void SpriteLava(Rectangle cell, int x, int y, float pulse)
+{
+    float cs = cell.width;
+    Vector2 c = { cell.x + cs / 2, cell.y + cs * 0.52f };
+    float r = cs * 0.44f;
+
+    BeginBlendMode(BLEND_ADDITIVE);
+    DrawCircleGradient(c, cs * 0.75f, Fade(LAVA_ORANGE, 0.15f + 0.25f * pulse), Fade(LAVA_ORANGE, 0.0f));
+    EndBlendMode();
+    SpriteShadow((Vector2){ c.x + cs * 0.04f, c.y + r * 0.7f }, r * 1.15f, r * 0.3f, 0.5f);
+
+    /* An irregular 6-cornered rock: corner distances come from CellRandom. */
+    Vector2 corners[6];
+    for (int i = 0; i < 6; i++) {
+        float a = (float)i / 6.0f * 2.0f * PI;
+        float d = r * (0.82f + 0.18f * CellRandom(x, y, 50u + (unsigned int)i));
+        corners[i] = (Vector2){ c.x + cosf(a) * d, c.y + sinf(a) * d * 0.9f };
+    }
+    /* Corners 0..2 point down (y grows downward): darker lower half. */
+    for (int i = 0; i < 6; i++) {
+        SpriteTriangle(c, corners[i], corners[(i + 1) % 6], (i < 3) ? BASALT_DARK : BASALT_MID);
+    }
+    /* Light rim along the top edges. */
+    for (int i = 3; i < 6; i++) {
+        DrawLineEx(corners[i], corners[(i + 1) % 6], fmaxf(1.5f, cs * 0.04f), BASALT_LIGHT);
+    }
+
+    /* Glowing cracks from the middle towards three corners. */
+    Color glow = (pulse > 0.5f) ? LAVA_YELLOW : LAVA_ORANGE;
+    float thick = fmaxf(1.5f, cs * 0.05f);
+    for (int i = 0; i < 6; i += 2) {
+        Vector2 mid = { (c.x + corners[i].x) / 2 + cs * 0.04f, (c.y + corners[i].y) / 2 };
+        DrawLineEx(c, mid, thick, glow);
+        DrawLineEx(mid, (Vector2){ c.x + (corners[i].x - c.x) * 0.8f, c.y + (corners[i].y - c.y) * 0.8f },
+                   thick * 0.7f, LAVA_ORANGE);
+    }
+    DrawCircleV(c, thick * 1.2f, glow);
+}
+
+void SpriteObstacle(ObstacleKind kind, Rectangle cell, int x, int y, float scale, float pulse)
+{
+    if (scale <= 0.01f) {
+        return;
+    }
+    /* Shrink the cell around its centre for the pop-in animation. */
+    float size = cell.width * scale;
+    Rectangle r = { cell.x + (cell.width - size) / 2, cell.y + (cell.height - size) / 2, size, size };
+    switch (kind) {
+        case OBSTACLE_BOULDER: SpriteBoulder(r, x, y);      break;
+        case OBSTACLE_ICE:     SpriteIce(r, x, y);          break;
+        case OBSTACLE_TREE:    SpriteTree(r, x, y);         break;
+        case OBSTACLE_LAVA:    SpriteLava(r, x, y, pulse);  break;
+        default:               SpriteStone(r, x, y);        break;
+    }
 }

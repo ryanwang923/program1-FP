@@ -8,13 +8,12 @@
 #include "config.h"
 
 #include "sprites.h"
+#include "theme.h"
 
 #include <math.h>
 
 /* ---------- Colors (macros, not global variables) ---------- */
-#define COLOR_PANEL       (Color){ 40, 46, 66, 255 }
-#define COLOR_GRID_LIGHT  (Color){ 33, 39, 56, 255 }
-#define COLOR_GRID_DARK   (Color){ 29, 34, 50, 255 }
+#define COLOR_BAR_BACK    (Color){ 33, 39, 56, 255 }
 #define COLOR_SNAKE_HEAD  (Color){ 130, 235, 110, 255 }
 #define COLOR_SNAKE_TAIL  (Color){ 40, 140, 80, 255 }
 #define COLOR_SNAKE_LINE  (Color){ 18, 60, 35, 255 }
@@ -56,6 +55,35 @@ Vector2 DrawCellCenter(const Game *game, GridPos cell)
     return (Vector2){ p.x + game->cellSize / 2.0f, p.y + game->cellSize / 2.0f };
 }
 
+/* Mixes two colors: t = 0 gives a, t = 1 gives b. */
+static Color MixColor(Color a, Color b, float t)
+{
+    return (Color){ (unsigned char)(a.r + (b.r - a.r) * t), (unsigned char)(a.g + (b.g - a.g) * t),
+                    (unsigned char)(a.b + (b.b - a.b) * t), 255 };
+}
+/* 0..1: how far the change to the current level's theme has gone
+ * (the board colors fade from the old theme to the new one in one beat). */
+static float ThemeFade(const Game *game)
+{
+    float t = (float)(game->rhythm.beat - game->levelUpBeat);
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    return t;
+}
+
+/* Size (0..1) of the obstacle at (x, y) while the obstacles of a new
+ * level pop in. They appear in a wave from the top-left corner, each one
+ * growing slightly too big and settling back ("ease-out-back" curve). */
+static float ObstaclePopScale(const Game *game, int x, int y)
+{
+    float delay = 0.6f * (float)(x + y) / (float)(game->map.width + game->map.height);
+    float t = ((float)(game->rhythm.beat - game->levelUpBeat) - delay) / 0.4f;
+    if (t <= 0.0f) return 0.0f;
+    if (t >= 1.0f) return 1.0f;
+    float u = t - 1.0f;
+    return 1.0f + 2.7f * u * u * u + 1.7f * u * u;
+}
+
 /* The board: a raised panel, a subtle checkerboard, soft shading along the
  * edges, then the objects (stones, apples, gems) on top. */
 static void DrawBoard(const Game *game)
@@ -65,14 +93,22 @@ static void DrawBoard(const Game *game)
     float ox = game->boardOrigin.x, oy = game->boardOrigin.y;
     float pulse = RhythmPulse(&game->rhythm);
 
+    /* Colors of this level's theme, faded in from the previous level's. */
+    LevelTheme theme = ThemeForLevel(game->level);
+    LevelTheme previous = ThemeForLevel(game->level > 1 ? game->level - 1 : 1);
+    float fade = ThemeFade(game);
+    Color tileLight = MixColor(previous.tileLight, theme.tileLight, fade);
+    Color tileDark = MixColor(previous.tileDark, theme.tileDark, fade);
+    Color panel = MixColor(previous.panel, theme.panel, fade);
+
     /* Panel under the board, with a drop shadow. */
     DrawRectangleRounded((Rectangle){ ox - 8, oy - 2, w + 16, h + 18 }, 0.03f, 8, Fade(BLACK, 0.4f));
-    DrawRectangleRounded((Rectangle){ ox - 8, oy - 8, w + 16, h + 16 }, 0.03f, 8, COLOR_PANEL);
+    DrawRectangleRounded((Rectangle){ ox - 8, oy - 8, w + 16, h + 16 }, 0.03f, 8, panel);
 
     for (int y = 0; y < game->map.height; y++) {
         for (int x = 0; x < game->map.width; x++) {
             Vector2 p = CellToScreen(game, (float)x, (float)y);
-            Color c = ((x + y) % 2 == 0) ? COLOR_GRID_LIGHT : COLOR_GRID_DARK;
+            Color c = ((x + y) % 2 == 0) ? tileLight : tileDark;
             DrawRectangleV(p, (Vector2){ cs, cs }, c);
         }
     }
@@ -85,7 +121,8 @@ static void DrawBoard(const Game *game)
     DrawRectangleGradientH((int)ox, (int)oy, edge, (int)h, dark, clear);
     DrawRectangleGradientH((int)(ox + w) - edge, (int)oy, edge, (int)h, clear, dark);
 
-    /* Objects, row by row from top to bottom so lower ones overlap upper ones. */
+    /* Objects, row by row from top to bottom so lower ones overlap upper
+     * ones (trees and ice are taller than one cell). */
     for (int y = 0; y < game->map.height; y++) {
         for (int x = 0; x < game->map.width; x++) {
             Vector2 p = CellToScreen(game, (float)x, (float)y);
@@ -98,7 +135,8 @@ static void DrawBoard(const Game *game)
                     SpriteGem(center, cs, pulse, game->rhythm.beat);
                     break;
                 case CELL_OBSTACLE:
-                    SpriteStone((Rectangle){ p.x, p.y, cs, cs }, x, y);
+                    SpriteObstacle(theme.obstacle, (Rectangle){ p.x, p.y, cs, cs }, x, y,
+                                   ObstaclePopScale(game, x, y), pulse);
                     break;
                 default:
                     break;
@@ -165,12 +203,6 @@ static Vector2 SegmentCenter(const Game *game, int i, float progress)
     return (Vector2){ p.x + game->cellSize / 2.0f, p.y + game->cellSize / 2.0f };
 }
 
-/* Mixes two colors: t = 0 gives a, t = 1 gives b. */
-static Color MixColor(Color a, Color b, float t)
-{
-    return (Color){ (unsigned char)(a.r + (b.r - a.r) * t), (unsigned char)(a.g + (b.g - a.g) * t),
-                    (unsigned char)(a.b + (b.b - a.b) * t), 255 };
-}
 
 /* Body thickness at segment i: thick behind the head, thin at the tail. */
 static float BodyThickness(const Game *game, int i)
@@ -396,7 +428,7 @@ static void DrawHud(const Game *game)
     int barX = BOARD_MARGIN + 430, barW = 170;
     int inLevel = game->foodEaten - (game->level - 1) * FOOD_PER_LEVEL;
     UiDrawText(&game->text, TextFormat("FOOD %d / %d", inLevel, FOOD_PER_LEVEL), (float)barX, 10, 17, COLOR_LABEL);
-    DrawRectangle(barX, 42, barW, 18, COLOR_GRID_LIGHT);
+    DrawRectangle(barX, 42, barW, 18, COLOR_BAR_BACK);
     DrawRectangle(barX, 42, barW * inLevel / FOOD_PER_LEVEL, 18, COLOR_FOOD);
 
     /* Combo and multiplier */
@@ -407,7 +439,7 @@ static void DrawHud(const Game *game)
     /* Extra lives as hearts */
     UiDrawText(&game->text, "LIVES", SCREEN_WIDTH - BOARD_MARGIN - 110, 10, 17, COLOR_LABEL);
     for (int i = 0; i < MAX_EXTRA_LIVES; i++) {
-        Color c = (i < game->boosters.extraLives) ? COLOR_FOOD : COLOR_GRID_LIGHT;
+        Color c = (i < game->boosters.extraLives) ? COLOR_FOOD : COLOR_BAR_BACK;
         DrawHeart((float)(SCREEN_WIDTH - BOARD_MARGIN - 95 + i * 34), 46, 26, c);
     }
 }
@@ -441,10 +473,20 @@ static void DrawBanners(const Game *game)
         UiDrawTextCentered(&game->text, text, SCREEN_HEIGHT - FOOTER_HEIGHT - 26, 20, COLOR_BOOSTER);
     }
 
-    /* Level-up, for two beats. */
+    /* Level 1: its theme name above the count-in numbers. */
+    if (game->level == 1 && beat < COUNT_IN_BEATS + 0.75) {
+        UiDrawTextCentered(&game->text, TextFormat("LEVEL 1  -  %s", ThemeForLevel(1).name),
+                           SCREEN_HEIGHT / 2 - 150, 36, COLOR_BOOSTER);
+    }
+    /* Level-up, for two beats: the new theme name, then the level number
+     * and the new tempo. Fades out during the second beat. */
     if (game->level > 1 && beat - game->levelUpBeat < 2.0) {
-        const char *text = TextFormat("LEVEL %d - FASTER!  %.0f BPM", game->level, game->rhythm.bpm);
-        UiDrawTextCentered(&game->text, text, SCREEN_HEIGHT / 2 - 24, 44, RAYWHITE);
+        float alpha = (float)fmin(1.0, 2.0 - (beat - game->levelUpBeat));
+        UiDrawTextCentered(&game->text, ThemeForLevel(game->level).name,
+                           SCREEN_HEIGHT / 2 - 50, 52, Fade(RAYWHITE, alpha));
+        UiDrawTextCentered(&game->text,
+                           TextFormat("LEVEL %d  -  FASTER!  %.0f BPM", game->level, game->rhythm.bpm),
+                           SCREEN_HEIGHT / 2 + 10, 24, Fade(COLOR_BOOSTER, alpha));
     }
 }
 
@@ -459,7 +501,7 @@ static void DrawBeatBar(const Game *game)
     bool speed = BoosterSpeedActive(&game->boosters, beat);
 
     DrawLineEx((Vector2){ centerX - 3.2f * spacing, y }, (Vector2){ centerX + 3.2f * spacing, y },
-               2.0f, COLOR_GRID_LIGHT);
+               2.0f, COLOR_BAR_BACK);
 
     /* Ticks for the next few beats (and half beats while speed is on). */
     long first = (long)floor(beat);
