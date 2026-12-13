@@ -1,51 +1,206 @@
 # Rhythm Snake
 
-A Snake game where the snake moves on the beat of the music.
-Well-timed key presses build a combo and multiply your score.
+**Snake that moves to the beat.** The music is synthesized live by the game, the
+snake takes one step on every beat, and every W/A/S/D press is judged
+*PERFECT / GOOD / MISS* against the beat. Stay on the beat to build a combo and
+multiply your score — while the tempo rises level by level.
 
-> Work in progress — NCKU Program Design (I) Final Project, 115-1.
+Written in C with [raylib](https://www.raylib.com/), playable in the browser
+(HTML5 / WebAssembly via Emscripten).
+
+> NCKU Program Design (I) 115-1 — Final Project (solo).
+
+## Links
+
+| | |
+|---|---|
+| Play on itch.io | TBD |
+| Code walkthrough video | TBD |
+| 1-minute showcase video | TBD |
+
+## How to play
+
+1. Click **Click to start** (browsers need a click before they play sound).
+2. Type the map **width** and **height** (5 – 40 each) and press **ENTER**.
+3. After the count-in (*READY, 3, 2, 1, GO!*) the snake moves one cell per beat.
+4. Steer with **W A S D**. Every press is also a **tap**: press on the kick drum
+   for PERFECT / GOOD and a growing combo. Turning always works — timing only
+   changes your score.
+5. Eat **red food** to grow. Eat the **yellow diamond** for a random booster.
+6. Eat the target amount of food to **win**. Hitting a wall, an obstacle or
+   yourself ends the game, unless you hold an extra life.
+7. Afterwards choose **New Game** or **Quit**.
+
+### Controls
+
+| Key | Action |
+|---|---|
+| W / A / S / D | Turn up / left / down / right (and tap the beat) |
+| P or ESC | Pause / resume |
+| Q (paused) | Quit to the map screen |
+| `[` / `]` | Audio offset −/+ 10 ms (title and pause screens) |
+| W / S + ENTER | Choose New Game / Quit at the end (N / Q shortcuts) |
+| F3 | Show timing diagnostics |
+
+## Features
+
+### Map system
+- Map **width and length are entered in-game** (no console in the browser);
+  each must be at least 5 (and at most 40 so it fits the window). Invalid
+  input shows an error message.
+- The map is a 2D grid **allocated with `malloc`** as one block
+  (`cells[y * width + x]`) and freed / reallocated for every new game size.
+- **Food and obstacles are placed with `rand()`** inside the map. Obstacles
+  are never placed near the snake's head or in its starting row, and each one
+  is checked with a breadth-first search so it never cuts the map into
+  unreachable parts.
+- Movement with **W A S D**; a 180° reversal is ignored.
+- The snake grows **one segment per food**.
+- Hitting a **wall, an obstacle or itself ends the game** (unless an Extra Life
+  is available).
+- **Win condition:** eat `clamp(cells / 15, 5, 20)` food (e.g. 5 × 5 → 5,
+  20 × 15 → 20).
+- After a round: **New Game** (back to the map size screen) or **Quit**
+  (closes the window; on the web a goodbye screen is shown).
+
+### Booster system
+30 % of all food is booster food. Eating it gives one booster whose **type is
+chosen with `rand() % 3`**:
+
+| Booster | Effect |
+|---|---|
+| **Speed** | For 8 beats the snake takes **two steps per beat** — one on the beat and one exactly on the half beat. The music does not change, so the snake simply moves on 8th notes. Extra ticks appear on the beat bar. |
+| **Size Reducer** | Removes 3 segments from the tail (never shorter than 2). |
+| **Extra Life** | +1 life (max 3, shown as hearts). A collision uses a life instead of ending the game; the step is cancelled and the snake blinks for 2 beats so you can turn away. |
+
+### Advanced part
+- **Rhythm mechanic:** the snake is driven by the music clock, not a timer.
+  Taps are judged in a ±60 ms (PERFECT) / ±130 ms (GOOD) window; only the first
+  tap per beat counts. Combo gives ×2 / ×3 / ×4 score multipliers.
+- **Real-time music synthesizer** (no audio files): kick, snare, hi-hat,
+  bass and arpeggio over an Am–F–C–G loop, generated sample by sample. The
+  music counts time in beats, so tempo changes are seamless.
+- **Level system:** every 4 food → next level, +10 BPM (faster snake, up to
+  150 BPM) and 2 more obstacles.
+- **Synthesized sound effects** for eating, boosters, perfect taps, level-up,
+  lost lives, crashes and winning.
+- **Game feel:** smooth (eased) movement between cells, head with eyes that
+  swells on the beat, pulsing food, spinning booster food, particle bursts,
+  screen shake, flashing board frame, rhythm-game beat bar.
+- **Audio calibration** (`[` / `]`) for speaker / browser delay.
+- **High score** saved to a file (desktop) or `localStorage` (web).
+- **Pause menu**, count-in, judgement / booster / level-up banners.
+- **Automated tests** for the game rules (`mingw32-make test`).
 
 ## Build and run
 
 ### Desktop (Windows)
-Requirements: [MSYS2](https://www.msys2.org/) UCRT64 with `gcc` and `raylib`
-(`pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-raylib`).
-
+Requirements: [MSYS2](https://www.msys2.org/) UCRT64 with gcc and raylib:
+```powershell
+C:\msys64\usr\bin\pacman.exe -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-raylib
+```
+Then, in the project folder (with `C:\msys64\ucrt64\bin` on `PATH`):
 ```powershell
 mingw32-make run
 ```
 
 ### Web (HTML5)
-Requirements: [emsdk](https://emscripten.org/) in `C:\emsdk` and raylib built for
-the web (`libraylib.web.a`) in `C:\raylib-src\src`.
-
+Requirements: [emsdk](https://emscripten.org/docs/getting_started/downloads.html)
+in `C:\emsdk`, and raylib built for the web (`libraylib.web.a`):
 ```powershell
-.\build_web.ps1 -Serve
+git clone --depth 1 --branch 6.0 https://github.com/raysan5/raylib.git C:\raylib-src
+cd C:\raylib-src\src
+mingw32-make PLATFORM=PLATFORM_WEB EMSDK_PATH=C:/emsdk
 ```
-Then open http://localhost:8080.
+Then, in the project folder:
+```powershell
+.\build_web.ps1 -Serve     # build and open http://localhost:8080
+.\build_web.ps1 -Zip       # build and create build\rhythm_snake_web.zip for itch.io
+```
 
-## Controls
-| Key | Action |
-|---|---|
-| W / A / S / D | Move up / left / down / right |
+### Tests
+```powershell
+mingw32-make test
+```
+Checks the snake ring buffer, reversal rule, self-collision tail rule, food
+placement, map connectivity, obstacle placement, judgement windows, combo
+multiplier and all three boosters.
 
-## Project structure
-| File | Purpose |
-|---|---|
-| `src/main.c` | Entry point: create game, run main loop, clean up |
-| `src/config.h` | All tunable constants (window size, map limits, ...) |
-| `src/game.c/.h` | `Game` struct, per-frame update and drawing |
-| `src/map.c/.h` | Grid allocated with `malloc`, cell access |
+## Code structure
 
-## Links
-- itch.io: TBD
-- Code walkthrough video: TBD
-- 1-minute showcase video: TBD
+```
+src/
+  main.c       entry point: create game, run main loop, destroy (desktop and web)
+  config.h     ALL tunable constants (speed, boosters, windows, sizes, ...)
+  game.c/.h    the Game struct (all state) and per-frame screen dispatch
+  screens.c/.h map size input, pause menu, New Game / Quit prompt
+  gameplay.c/.h rules of a round: beat scheduler, steps, collisions, food, levels
+  map.c/.h     malloc'd grid + breadth-first connectivity check
+  snake.c/.h   snake body as a malloc'd ring buffer
+  spawn.c/.h   rand() placement of food and obstacles
+  booster.c/.h Speed / Size Reducer / Extra Life
+  rhythm.c/.h  beat clock, timing judgement, combo
+  audio.c/.h   music synthesizer (AudioStream) + sound effects
+  effects.c/.h particles and screen shake
+  draw.c/.h    board, snake, HUD and beat bar drawing
+  storage.c/.h high score (file / localStorage)
+web/shell.html  web page around the game (click to start)
+tests/          automated logic tests
+```
+
+**No global variables.** `main()` allocates one `Game` with `malloc` and every
+function receives a `Game *` (or a pointer to the part it needs). The web
+build hands the same pointer to `emscripten_set_main_loop_arg`, and the music
+is refilled by polling instead of raylib's audio callback (which has no user
+pointer and would need a global).
+
+**Dynamic memory:** the map (`Map.cells`), the snake body (`Snake.body`), the
+`Game` itself, the audio buffer and temporary search arrays are allocated with
+`malloc` / `calloc` and freed when no longer needed (new round, new map size,
+program exit).
+
+### Changing the game (e.g. for the live change)
+Every gameplay number is a named constant in [`src/config.h`](src/config.h),
+for example:
+
+| Constant | Default | Meaning |
+|---|---|---|
+| `BASE_BPM` | 100 | tempo of level 1 = snake steps per minute |
+| `SPEED_BOOST_BEATS` | 8 | how long the Speed Booster lasts |
+| `SIZE_REDUCER_AMOUNT` | 3 | segments removed by the Size Reducer |
+| `BOOSTER_FOOD_CHANCE` | 30 | % of food that is booster food |
+| `PERFECT_WINDOW_MS` | 60 | timing window for PERFECT |
+
+Edit, run `mingw32-make run` (or `.\build_web.ps1 -Serve`), and play.
 
 ## Division of labor
-| Student ID | Contribution |
+
+| Student ID | Contribution (parts worked on) |
 |---|---|
-| TBD | All parts (solo project) |
+| TBD | Everything (solo project): map system, booster system, rhythm system, music synthesizer, graphics, README, itch.io upload, videos |
 
 ## Generative AI usage
-TBD — every AI-assisted file is marked with an "AI disclosure" comment at the top.
+
+This project was developed with the help of **Claude (Anthropic)**, used as a
+pair programmer through Claude Code.
+
+- **What was generated:** first drafts of the source files, the tests, the
+  build scripts, the web page and this README. Every AI-assisted file says so
+  in an *AI disclosure* comment at the top, including how it was checked.
+- **How it was checked:** every feature was added in its own small commit,
+  compiled with `-Wall -Wextra` (no warnings) for desktop and web, and tested
+  in the running game. Game rules are covered by automated tests
+  (`mingw32-make test`). The beat timing was measured by logging each step:
+  steps happened every 0.600 s at 100 BPM, within ±25 ms of the music.
+  Bugs found this way and fixed include missed quick key taps
+  (`IsKeyPressed` → `GetKeyPressed` queue) and uninitialised ring buffer slots
+  in the movement animation.
+- **Design decisions** (rhythm mechanic, the Speed Booster on half beats,
+  extra-life freeze, map connectivity check, no audio callback to avoid
+  globals) were proposed in discussion with the AI and approved by the author.
+  The code walkthrough video explains how each part works.
+
+## Credits
+- [raylib](https://www.raylib.com/) by Ramon Santamaria (zlib license).
+- [Emscripten](https://emscripten.org/) for the web build.
+- All music and sound effects are generated by the game's own code.
