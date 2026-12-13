@@ -1,0 +1,11 @@
+# Build output
+build/
+*.exe
+*.o
+*.wasm
+
+# Editor / OS files
+.vscode/
+*.swp
+Thumbs.db
+desktop.ini

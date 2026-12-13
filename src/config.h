@@ -1,0 +1,30 @@
+/*
+ * config.h - Every tunable value of Rhythm Snake lives in this file.
+ *
+ * Keeping all "magic numbers" here makes them easy to find and change
+ * (for example during the live change in the code walkthrough video):
+ * edit a value, recompile, and run the game again.
+ *
+ * AI disclosure: initial version drafted with Claude (Anthropic).
+ * Checked by: compiling for desktop and web and running both builds.
+ */
+#ifndef CONFIG_H
+#define CONFIG_H
+
+/* ---------- Window ---------- */
+#define SCREEN_WIDTH   960      /* window width in pixels  */
+#define SCREEN_HEIGHT  720      /* window height in pixels */
+#define TARGET_FPS     60       /* frames drawn per second */
+#define WINDOW_TITLE   "Rhythm Snake"
+
+/* ---------- Map size limits (assignment: each side must be >= 5) ---------- */
+#define MAP_MIN_SIZE        5   /* smallest allowed width / height  */
+#define MAP_MAX_SIZE        40  /* largest size that still fits the window */
+#define DEFAULT_MAP_WIDTH   20  /* used until the map input screen exists */
+#define DEFAULT_MAP_HEIGHT  15
+
+/* ---------- Board layout ---------- */
+#define BOARD_MARGIN   40       /* empty space (pixels) around the board */
+#define HUD_HEIGHT     60       /* space reserved at the top for score etc. */
+
+#endif /* CONFIG_H */
