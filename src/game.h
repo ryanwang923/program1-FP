@@ -6,6 +6,7 @@
  *
  * Module overview:
  *   game.c      lifecycle (create / destroy) and per-frame screen dispatch
+ *   screens.c   map size input screen and the New Game / Quit prompt
  *   gameplay.c  rules while playing: steps, collisions, food, win / lose
  *   draw.c      drawing of the board, snake and HUD
  *   map.c       the grid (malloc'd), snake.c the snake (malloc'd ring buffer)
@@ -24,15 +25,32 @@
 
 /* Which screen the game is currently showing. */
 typedef enum {
-    SCREEN_PLAYING = 0,
-    SCREEN_GAME_OVER,
-    SCREEN_WIN
+    SCREEN_MAP_INPUT = 0,   /* player types the map width and height */
+    SCREEN_PLAYING,
+    SCREEN_GAME_OVER,       /* end-of-round prompt after losing */
+    SCREEN_WIN,             /* end-of-round prompt after winning */
+    SCREEN_GOODBYE          /* web only: shown after choosing Quit */
 } GameScreen;
+
+#define MAP_INPUT_DIGITS 2  /* sizes are 5..40, so two digits are enough */
+
+/* State of the map size input screen. */
+typedef struct {
+    char text[2][MAP_INPUT_DIGITS + 1]; /* [0] = width, [1] = height, as typed */
+    int active;                         /* which field has the cursor (0 or 1) */
+    bool replaceOnType;                 /* next digit replaces the old value */
+    char error[64];                     /* message to show ("" = none) */
+} MapInput;
 
 typedef struct {
     GameScreen screen;  /* current screen */
     Map map;            /* the grid (cells allocated with malloc) */
     Snake snake;        /* the snake (body allocated with malloc) */
+
+    /* Menus */
+    MapInput mapInput;  /* map size input screen */
+    int menuSelection;  /* end-of-round prompt: 0 = New Game, 1 = Quit */
+    bool quitRequested; /* set by "Quit" on desktop to leave the main loop */
 
     /* Progress of the current round */
     int foodEaten;      /* food eaten this round */

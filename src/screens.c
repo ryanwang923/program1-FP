@@ -1,0 +1,267 @@
+/*
+ * screens.c - Map size input screen and end-of-round prompt (see screens.h).
+ *
+ * AI disclosure: initial version drafted with Claude (Anthropic).
+ * Checked by: compiling for desktop and web; typing valid and invalid
+ * sizes (4, 41, empty, 5 x 40) and using both menu options.
+ */
+#include "screens.h"
+#include "config.h"
+#include "draw.h"
+#include "gameplay.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define COLOR_TITLE      (Color){ 140, 255, 120, 255 }
+#define COLOR_FIELD      (Color){ 34, 40, 58, 255 }
+#define COLOR_FIELD_ON   (Color){ 70, 200, 90, 255 }
+#define COLOR_DIM_TEXT   (Color){ 150, 160, 180, 255 }
+
+/* ---------- Small drawing helpers ---------- */
+
+static void DrawCentered(const char *text, int y, int size, Color color)
+{
+    DrawText(text, (SCREEN_WIDTH - MeasureText(text, size)) / 2, y, size, color);
+}
+
+/* Screen rectangle of input field 0 (width) or 1 (height). */
+static Rectangle FieldRect(int index)
+{
+    return (Rectangle){ SCREEN_WIDTH / 2.0f - 160 + index * 180, 300, 140, 70 };
+}
+
+/* ---------- Map size input ---------- */
+
+void ScreensOpenMapInput(Game *game)
+{
+    MapInput *in = &game->mapInput;
+    /* First time: pre-fill the defaults. Later: keep what was typed. */
+    if (in->text[0][0] == '\0' && in->text[1][0] == '\0') {
+        snprintf(in->text[0], sizeof in->text[0], "%d", DEFAULT_MAP_WIDTH);
+        snprintf(in->text[1], sizeof in->text[1], "%d", DEFAULT_MAP_HEIGHT);
+    }
+    in->active = 0;
+    in->replaceOnType = true;
+    in->error[0] = '\0';
+    game->screen = SCREEN_MAP_INPUT;
+}
+
+/* Stores an error message to show under the input fields. */
+static void SetError(MapInput *in, const char *message)
+{
+    snprintf(in->error, sizeof in->error, "%s", message);
+}
+
+/* Converts a typed field to a number; returns -1 if it is empty. */
+static int FieldValue(const char *text)
+{
+    return (text[0] == '\0') ? -1 : atoi(text);
+}
+
+/* Replaces the old map with a new one of the chosen size (malloc'd
+ * again, because the size may be different) and starts a round. */
+static void StartGameWithSize(Game *game, int width, int height)
+{
+    MapDestroy(&game->map);
+    if (!MapCreate(&game->map, width, height) || !GameplayStartRound(game)) {
+        SetError(&game->mapInput, "Out of memory, try a smaller map");
+        game->screen = SCREEN_MAP_INPUT;
+        return;
+    }
+    DrawComputeLayout(game);
+}
+
+/* Checks both fields; starts the game or sets an error message. */
+static void ConfirmMapInput(Game *game)
+{
+    MapInput *in = &game->mapInput;
+    int width = FieldValue(in->text[0]);
+    int height = FieldValue(in->text[1]);
+
+    if (width < 0 || height < 0) {
+        SetError(in, "Please enter both width and height");
+    } else if (width < MAP_MIN_SIZE || height < MAP_MIN_SIZE) {
+        snprintf(in->error, sizeof in->error, "Each side must be at least %d", MAP_MIN_SIZE);
+    } else if (width > MAP_MAX_SIZE || height > MAP_MAX_SIZE) {
+        snprintf(in->error, sizeof in->error, "Each side can be at most %d", MAP_MAX_SIZE);
+    } else {
+        StartGameWithSize(game, width, height);
+    }
+}
+
+void ScreensUpdateMapInput(Game *game)
+{
+    MapInput *in = &game->mapInput;
+    char *field = in->text[in->active];
+    int len = (int)strlen(field);
+
+    /* Typed characters: only digits are accepted. */
+    int ch = GetCharPressed();
+    while (ch != 0) {
+        if (ch >= '0' && ch <= '9') {
+            /* Right after selecting a field, the first digit replaces the
+             * old value, so the player does not have to delete it first. */
+            if (in->replaceOnType) {
+                field[0] = '\0';
+                len = 0;
+                in->replaceOnType = false;
+            }
+            if (len < MAP_INPUT_DIGITS) {
+                field[len++] = (char)ch;
+                field[len] = '\0';
+            }
+            in->error[0] = '\0';
+        }
+        ch = GetCharPressed();
+    }
+
+    /* Control keys. */
+    int key = GetKeyPressed();
+    while (key != 0) {
+        switch (key) {
+            case KEY_BACKSPACE:
+                if (len > 0) field[--len] = '\0';
+                in->replaceOnType = false;
+                break;
+            case KEY_TAB: case KEY_UP: case KEY_DOWN: case KEY_LEFT: case KEY_RIGHT:
+                in->active = 1 - in->active;    /* toggle between the two fields */
+                in->replaceOnType = true;
+                field = in->text[in->active];
+                len = (int)strlen(field);
+                break;
+            case KEY_ENTER: case KEY_KP_ENTER:
+                ConfirmMapInput(game);
+                return;
+            default:
+                break;
+        }
+        key = GetKeyPressed();
+    }
+
+    /* Clicking a field selects it. */
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        for (int i = 0; i < 2; i++) {
+            if (CheckCollisionPointRec(GetMousePosition(), FieldRect(i))) {
+                in->active = i;
+                in->replaceOnType = true;
+            }
+        }
+    }
+}
+
+static void DrawField(const MapInput *in, int index, const char *label)
+{
+    Rectangle r = FieldRect(index);
+    bool active = (in->active == index);
+    DrawRectangleRec(r, COLOR_FIELD);
+    DrawRectangleLinesEx(r, 3, active ? COLOR_FIELD_ON : COLOR_DIM_TEXT);
+
+    const char *text = in->text[index];
+    int w = MeasureText(text, 44);
+    DrawText(text, (int)(r.x + (r.width - w) / 2), (int)r.y + 14, 44, RAYWHITE);
+    /* Blinking cursor in the active field. */
+    if (active && ((int)(GetTime() * 2) % 2 == 0)) {
+        DrawRectangle((int)(r.x + (r.width + w) / 2) + 4, (int)r.y + 16, 3, 40, RAYWHITE);
+    }
+
+    int lw = MeasureText(label, 24);
+    DrawText(label, (int)(r.x + (r.width - lw) / 2), (int)r.y - 34, 24, COLOR_DIM_TEXT);
+}
+
+void ScreensDrawMapInput(const Game *game)
+{
+    const MapInput *in = &game->mapInput;
+    DrawCentered("RHYTHM SNAKE", 110, 72, COLOR_TITLE);
+    DrawCentered("Move to the beat. Eat. Grow. Survive.", 195, 24, COLOR_DIM_TEXT);
+
+    DrawField(in, 0, "WIDTH");
+    DrawField(in, 1, "HEIGHT");
+    DrawCentered("x", 315, 40, COLOR_DIM_TEXT);
+
+    DrawCentered(TextFormat("Choose the map size (%d - %d each)", MAP_MIN_SIZE, MAP_MAX_SIZE),
+                 400, 22, COLOR_DIM_TEXT);
+    if (in->error[0] != '\0') {
+        DrawCentered(in->error, 440, 24, RED);
+    }
+
+    DrawCentered("Type numbers   TAB / arrows: switch field   ENTER: start", 520, 20, RAYWHITE);
+    DrawCentered("In game:  W A S D to turn", 560, 20, RAYWHITE);
+}
+
+/* ---------- End of round: New Game / Quit ---------- */
+
+static void ChooseMenuOption(Game *game)
+{
+    if (game->menuSelection == 0) {
+        ScreensOpenMapInput(game);          /* New Game */
+        return;
+    }
+#if defined(PLATFORM_WEB)
+    game->screen = SCREEN_GOODBYE;          /* a web page cannot close itself */
+#else
+    game->quitRequested = true;             /* leaves the main loop in main() */
+#endif
+}
+
+void ScreensUpdateRoundEnd(Game *game)
+{
+    int key = GetKeyPressed();
+    while (key != 0) {
+        switch (key) {
+            case KEY_W: case KEY_UP:   game->menuSelection = 0; break;
+            case KEY_S: case KEY_DOWN: game->menuSelection = 1; break;
+            case KEY_N: game->menuSelection = 0; ChooseMenuOption(game); return;
+            case KEY_Q: game->menuSelection = 1; ChooseMenuOption(game); return;
+            case KEY_ENTER: case KEY_KP_ENTER: case KEY_SPACE:
+                ChooseMenuOption(game);
+                return;
+            default: break;
+        }
+        key = GetKeyPressed();
+    }
+}
+
+static void DrawMenuOption(const char *text, int y, bool selected)
+{
+    int size = 36;
+    int w = MeasureText(text, size);
+    int x = (SCREEN_WIDTH - w) / 2;
+    if (selected) {
+        DrawRectangle(x - 24, y - 8, w + 48, size + 16, Fade(COLOR_FIELD_ON, 0.35f));
+        DrawText(">", x - 20, y, size, RAYWHITE);
+    }
+    DrawText(text, x, y, size, selected ? RAYWHITE : COLOR_DIM_TEXT);
+}
+
+void ScreensDrawRoundEnd(const Game *game)
+{
+    bool won = (game->screen == SCREEN_WIN);
+    DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(BLACK, 0.7f));
+    DrawCentered(won ? "YOU WIN!" : "GAME OVER", 170, 72, won ? GOLD : RED);
+    DrawCentered(TextFormat("Food eaten: %d / %d    Length: %d",
+                            game->foodEaten, game->foodTarget, game->snake.length),
+                 270, 26, RAYWHITE);
+
+    DrawMenuOption("New Game", 400, game->menuSelection == 0);
+    DrawMenuOption("Quit", 460, game->menuSelection == 1);
+    DrawCentered("W / S to choose, ENTER to confirm  (N / Q shortcuts)", 560, 20, COLOR_DIM_TEXT);
+}
+
+/* ---------- Goodbye (web) ---------- */
+
+void ScreensUpdateGoodbye(Game *game)
+{
+    if (IsKeyPressed(KEY_ENTER) || IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        ScreensOpenMapInput(game);
+    }
+}
+
+void ScreensDrawGoodbye(const Game *game)
+{
+    (void)game;
+    DrawCentered("Thanks for playing!", 280, 56, COLOR_TITLE);
+    DrawCentered("You can close this tab now.", 370, 26, RAYWHITE);
+    DrawCentered("Press ENTER to play again", 420, 22, COLOR_DIM_TEXT);
+}

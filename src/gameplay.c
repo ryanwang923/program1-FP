@@ -45,6 +45,7 @@ bool GameplayStartRound(Game *game)
     game->stepTimer = 0.0f;
     SpawnFood(&game->map, &game->snake);
 
+    game->menuSelection = 0;    /* end-of-round prompt starts on "New Game" */
     game->screen = SCREEN_PLAYING;
     return true;
 }
