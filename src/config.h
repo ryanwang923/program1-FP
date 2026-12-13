@@ -35,6 +35,7 @@
 
 /* ---------- Snake ---------- */
 #define SNAKE_START_LENGTH  3     /* segments at the start of a round (must fit in a 5-wide map) */
+#define SNAKE_BODY_WIDTH    0.56f /* body width as a fraction of a cell (same along the whole body) */
 
 /* ---------- Music and beat ---------- */
 /* The snake takes ONE step per beat, so BPM is the snake's speed:
@@ -104,6 +105,13 @@
 /* After a round ends, keys are ignored for this long, so W/A/S/D presses
  * made while dying do not move the New Game / Quit selection. */
 #define MENU_INPUT_DELAY_S  0.6
+
+/* ---------- Lighting (see lighting.h) ---------- */
+#define LIGHT_RADIUS_CELLS   8.0f   /* how far the head's light reaches, in cells */
+#define LIGHT_RADIUS_MIN_PX  320.0f /* ...but at least this many pixels (big maps) */
+#define LIGHT_AMBIENT        115    /* brightness far from the snake: 0 = black, 255 = no darkening */
+#define LIGHT_MAP_DIVIDER    2      /* light map is 1/2 of the screen size (soft shadow edges) */
+#define GLOW_MAP_DIVIDER     4      /* glow map is 1/4 of the screen size (cheaper, softer) */
 
 /* ---------- Screen shake strength (pixels) ---------- */
 #define SHAKE_EAT       4.0f

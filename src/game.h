@@ -17,6 +17,9 @@
  *   effects.c   particles and screen shake
  *   storage.c   high score file / browser storage
  *   ui_text.c   text drawing with a TrueType font
+ *   lighting.c  glow, light and shadows
+ *   sprites.c   drawings of food, obstacles and the lizard head
+ *   theme.c     board colors and obstacle type of each level
  *
  * AI disclosure: initial version drafted with Claude (Anthropic).
  * Checked by: compiling for desktop and web and running both builds.
@@ -33,6 +36,7 @@
 #include "booster.h"
 #include "effects.h"
 #include "ui_text.h"
+#include "lighting.h"
 
 /* Which screen the game is currently showing. */
 typedef enum {
@@ -71,6 +75,7 @@ typedef struct {
     Boosters boosters;  /* active booster effects and extra lives */
     Effects fx;         /* particles and screen shake */
     UiText text;        /* fonts for all text on screen */
+    Lighting light;     /* light map and glow map (off-screen textures) */
 
     /* Menus */
     MapInput mapInput;  /* map size input screen */

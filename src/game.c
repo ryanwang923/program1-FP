@@ -33,6 +33,7 @@ Game *GameCreate(void)
     SetTargetFPS(TARGET_FPS);
     SetExitKey(KEY_NULL);   /* ESC must not close the window; use the Quit option */
     UiTextLoad(&game->text);    /* fonts need the window (OpenGL) to exist */
+    LightingInit(&game->light); /* off-screen textures, also need OpenGL */
 
     AudioInit(&game->audio);    /* after InitWindow; the game also runs without sound */
     game->rhythm.offsetMs = DEFAULT_AUDIO_OFFSET_MS;
@@ -113,6 +114,7 @@ void GameDestroy(Game *game)
     MapDestroy(&game->map);
     AudioClose(&game->audio);
     UiTextUnload(&game->text);
+    LightingUnload(&game->light);
     CloseWindow();
     free(game);
 }
