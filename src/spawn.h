@@ -23,4 +23,11 @@ bool SpawnFindFreeCell(const Map *map, const Snake *snake, GridPos *out);
  * booster food instead of normal food. Returns false if the map is full. */
 bool SpawnFood(Map *map, const Snake *snake);
 
+/* Places up to `count` obstacles at random free cells (rand()).
+ * An obstacle is never placed:
+ *   - within OBSTACLE_SAFE_DISTANCE cells of the snake's head, and
+ *   - where it would split the map into separate areas.
+ * Returns how many obstacles were actually placed. */
+int SpawnObstacles(Map *map, const Snake *snake, int count);
+
 #endif /* SPAWN_H */

@@ -107,6 +107,46 @@ static void TestSpawnNeverOnSnake(int *failures)
     MapDestroy(&m);
 }
 
+static void TestConnectivity(int *failures)
+{
+    printf("Map connectivity check\n");
+    Map m = { 0 };
+    MapCreate(&m, 5, 5);
+    CHECK(failures, MapIsConnected(&m));
+    /* A full wall of obstacles in column 2 splits the map in two. */
+    for (int y = 0; y < 5; y++) MapSet(&m, 2, y, CELL_OBSTACLE);
+    CHECK(failures, !MapIsConnected(&m));
+    /* Opening one gap reconnects it. */
+    MapSet(&m, 2, 4, CELL_EMPTY);
+    CHECK(failures, MapIsConnected(&m));
+    MapDestroy(&m);
+}
+
+static void TestObstaclePlacement(int *failures)
+{
+    printf("Obstacles: away from the head, map stays connected\n");
+    int tooClose = 0, disconnected = 0, total = 0;
+    for (int round = 0; round < 300; round++) {
+        Map m = { 0 };
+        Snake s = { 0 };
+        MapCreate(&m, 12, 10);
+        SnakeCreate(&s, 120, (GridPos){ 6, 5 }, 3, DIR_RIGHT);
+        total += SpawnObstacles(&m, &s, 30);
+        for (int y = 0; y < m.height; y++) {
+            for (int x = 0; x < m.width; x++) {
+                if (MapGet(&m, x, y) == CELL_OBSTACLE &&
+                    abs(x - 6) + abs(y - 5) <= OBSTACLE_SAFE_DISTANCE) tooClose++;
+            }
+        }
+        if (!MapIsConnected(&m)) disconnected++;
+        SnakeDestroy(&s);
+        MapDestroy(&m);
+    }
+    CHECK(failures, total > 0);
+    CHECK(failures, tooClose == 0);
+    CHECK(failures, disconnected == 0);
+}
+
 int main(void)
 {
     int failures = 0;
@@ -116,6 +156,8 @@ int main(void)
     TestRingBufferWraps(&failures);
     TestSelfCollision(&failures);
     TestSpawnNeverOnSnake(&failures);
+    TestConnectivity(&failures);
+    TestObstaclePlacement(&failures);
 
     printf("\n%s (%d failure%s)\n", failures == 0 ? "ALL TESTS PASSED" : "TESTS FAILED",
            failures, failures == 1 ? "" : "s");

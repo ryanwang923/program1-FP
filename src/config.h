@@ -41,4 +41,8 @@
 #define WIN_FOOD_MAX        20
 #define BOOSTER_FOOD_CHANCE 30    /* % chance that new food is booster food */
 
+/* ---------- Obstacles ---------- */
+#define OBSTACLE_PERCENT        4 /* % of map cells that start as obstacles (5 x 5 -> 1) */
+#define OBSTACLE_SAFE_DISTANCE  3 /* no obstacle this close (in cells) to the snake's head */
+
 #endif /* CONFIG_H */

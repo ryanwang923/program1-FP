@@ -68,3 +68,33 @@ bool SpawnFood(Map *map, const Snake *snake)
     MapSet(map, p.x, p.y, isBooster ? CELL_BOOSTER_FOOD : CELL_FOOD);
     return true;
 }
+
+int SpawnObstacles(Map *map, const Snake *snake, int count)
+{
+    GridPos head = SnakeSegment(snake, 0);
+    int placed = 0;
+    int attempts = count * 20;      /* give up eventually on crowded maps */
+
+    while (placed < count && attempts-- > 0) {
+        GridPos p;
+        if (!SpawnFindFreeCell(map, snake, &p)) {
+            break;                  /* no free cell left */
+        }
+
+        /* Keep the area around the head clear, so the player always
+         * has time to react. abs(dx) + abs(dy) = grid distance. */
+        int distance = abs(p.x - head.x) + abs(p.y - head.y);
+        if (distance <= OBSTACLE_SAFE_DISTANCE) {
+            continue;
+        }
+
+        /* Try it; undo if it cuts the map into pieces. */
+        MapSet(map, p.x, p.y, CELL_OBSTACLE);
+        if (MapIsConnected(map)) {
+            placed++;
+        } else {
+            MapSet(map, p.x, p.y, CELL_EMPTY);
+        }
+    }
+    return placed;
+}

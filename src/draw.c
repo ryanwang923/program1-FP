@@ -14,6 +14,8 @@
 #define COLOR_SNAKE_BODY  (Color){ 70, 200, 90, 255 }
 #define COLOR_FOOD        (Color){ 255, 80, 90, 255 }
 #define COLOR_BOOSTER     (Color){ 255, 200, 60, 255 }
+#define COLOR_OBSTACLE    (Color){ 95, 100, 125, 255 }
+#define COLOR_OBSTACLE_HI (Color){ 135, 140, 165, 255 }
 
 void DrawComputeLayout(Game *game)
 {
@@ -56,6 +58,12 @@ static void DrawBoard(const Game *game)
                 case CELL_BOOSTER_FOOD:
                     DrawPoly(center, 4, cs * 0.40f, 45.0f, COLOR_BOOSTER);
                     break;
+                case CELL_OBSTACLE: {
+                    Rectangle r = { p.x + 1, p.y + 1, cs - 2, cs - 2 };
+                    DrawRectangleRec(r, COLOR_OBSTACLE);
+                    DrawRectangleLinesEx(r, cs > 16 ? 3.0f : 1.0f, COLOR_OBSTACLE_HI);
+                    break;
+                }
                 default:
                     break;
             }

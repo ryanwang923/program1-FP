@@ -17,19 +17,9 @@ static int ComputeFoodTarget(const Map *map)
     return target;
 }
 
-/* Empties every cell of the map (removes old food / obstacles). */
-static void ClearMap(Map *map)
-{
-    for (int y = 0; y < map->height; y++) {
-        for (int x = 0; x < map->width; x++) {
-            MapSet(map, x, y, CELL_EMPTY);
-        }
-    }
-}
-
 bool GameplayStartRound(Game *game)
 {
-    ClearMap(&game->map);
+    MapClear(&game->map);     /* remove food / obstacles of the last round */
 
     /* A new snake in the middle of the map, heading right.
      * The previous snake (if any) is freed first. */
@@ -43,6 +33,10 @@ bool GameplayStartRound(Game *game)
     game->foodEaten = 0;
     game->foodTarget = ComputeFoodTarget(&game->map);
     game->stepTimer = 0.0f;
+
+    /* Obstacles first, then food, so food never lands on an obstacle. */
+    int cells = game->map.width * game->map.height;
+    SpawnObstacles(&game->map, &game->snake, cells * OBSTACLE_PERCENT / 100);
     SpawnFood(&game->map, &game->snake);
 
     game->menuSelection = 0;    /* end-of-round prompt starts on "New Game" */
@@ -76,11 +70,15 @@ static bool IsFoodCell(CellType c)
     return c == CELL_FOOD || c == CELL_BOOSTER_FOOD;
 }
 
-/* True if moving the head to `next` would hit a wall or the body. */
+/* True if moving the head to `next` would hit a wall, an obstacle
+ * or the snake's own body. */
 static bool WillCollide(const Game *game, GridPos next)
 {
     if (!MapInBounds(&game->map, next.x, next.y)) {
         return true;                                    /* wall */
+    }
+    if (MapGet(&game->map, next.x, next.y) == CELL_OBSTACLE) {
+        return true;                                    /* obstacle */
     }
     /* On a normal step the tail moves away, so it does not count.
      * When eating, the tail stays, so it DOES count. */
