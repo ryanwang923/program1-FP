@@ -32,11 +32,12 @@ void SpriteStone(Rectangle cell, int x, int y);
  * when a level starts; `pulse` makes lava glow on the beat. */
 void SpriteObstacle(ObstacleKind kind, Rectangle cell, int x, int y, float scale, float pulse);
 
-/* The snake's head: a cartoon bearded dragon seen from above, with a
- * spiky beard frill, small eyes and a big pink mouth.
+/* The snake's head: a cartoon bearded dragon with an orange face, beard
+ * spikes on the side that joins the body, small eyes and a big "D"-shaped
+ * open mouth.
  *   fwd       unit vector of the moving direction (the head turns with it)
  *   size      cell size in pixels
- *   mouthOpen 0 = closed smile, 1 = wide open (on the beat / after a crash)
+ *   mouthOpen 0 = a little open, 1 = wide open (on the beat / after a crash)
  *   blink     draw the eyes closed */
 void SpriteLizardHead(Vector2 center, Vector2 fwd, float size, float mouthOpen, bool blink);
 
