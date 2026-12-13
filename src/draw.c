@@ -92,9 +92,41 @@ static void DrawHud(const Game *game)
              BOARD_MARGIN + 260, 24, 28, RAYWHITE);
 }
 
+/* A frame around the board that flashes on every beat. */
+static void DrawBeatFrame(const Game *game)
+{
+    float pulse = RhythmPulse(&game->rhythm);
+    float pad = 4.0f + 6.0f * pulse;
+    Rectangle r = { game->boardOrigin.x - pad, game->boardOrigin.y - pad,
+                    game->cellSize * game->map.width + 2 * pad,
+                    game->cellSize * game->map.height + 2 * pad };
+    DrawRectangleLinesEx(r, 3.0f, Fade(COLOR_SNAKE_HEAD, 0.25f + 0.75f * pulse));
+}
+
+/* "3, 2, 1, GO!" during the count-in bar. */
+static void DrawCountIn(const Game *game)
+{
+    double beat = game->rhythm.beat;
+    if (beat < 0.0 || beat >= COUNT_IN_BEATS + 0.75) {
+        return;
+    }
+    int beatIndex = (int)beat;
+    int left = COUNT_IN_BEATS - 1 - beatIndex;      /* 3, 2, 1, then GO */
+    const char *text = (left > 0) ? TextFormat("%d", left) : "GO!";
+    if (beatIndex >= COUNT_IN_BEATS) text = "GO!";
+    int size = (int)(90 + 50 * RhythmPulse(&game->rhythm));
+    int w = MeasureText(text, size);
+    DrawText(text, (SCREEN_WIDTH - w) / 2, SCREEN_HEIGHT / 2 - size / 2, size,
+             Fade(RAYWHITE, 0.9f));
+}
+
 void DrawPlayfield(const Game *game)
 {
+    DrawBeatFrame(game);
     DrawBoard(game);
     DrawSnake(game);
     DrawHud(game);
+    if (game->screen == SCREEN_PLAYING) {
+        DrawCountIn(game);
+    }
 }

@@ -8,6 +8,8 @@
 #include "config.h"
 #include "spawn.h"
 
+#include <math.h>
+
 /* Food needed to win on the current map (see WIN_* in config.h). */
 static int ComputeFoodTarget(const Map *map)
 {
@@ -32,16 +34,27 @@ bool GameplayStartRound(Game *game)
 
     game->foodEaten = 0;
     game->foodTarget = ComputeFoodTarget(&game->map);
-    game->stepTimer = 0.0f;
+    game->lastHalfBeat = -1000;   /* nothing handled yet */
 
     /* Obstacles first, then food, so food never lands on an obstacle. */
     int cells = game->map.width * game->map.height;
     SpawnObstacles(&game->map, &game->snake, cells * OBSTACLE_PERCENT / 100);
     SpawnFood(&game->map, &game->snake);
 
+    /* Music starts with a count-in bar; the snake waits for it. */
+    RhythmReset(&game->rhythm, BASE_BPM);
+    AudioMusicStart(&game->audio, BASE_BPM);
+
     game->menuSelection = 0;    /* end-of-round prompt starts on "New Game" */
     game->screen = SCREEN_PLAYING;
     return true;
+}
+
+/* Ends the round: stops the music and shows the New Game / Quit prompt. */
+static void EndRound(Game *game, bool won)
+{
+    AudioMusicStop(&game->audio);
+    game->screen = won ? SCREEN_WIN : SCREEN_GAME_OVER;
 }
 
 /* Reads W / A / S / D and queues the new direction for the next step.
@@ -93,22 +106,22 @@ static void EatFood(Game *game, GridPos cell)
     game->foodEaten++;
 
     if (game->foodEaten >= game->foodTarget) {
-        game->screen = SCREEN_WIN;
+        EndRound(game, true);
         return;
     }
     if (!SpawnFood(&game->map, &game->snake)) {
-        game->screen = SCREEN_WIN;      /* no room left: the map is full */
+        EndRound(game, true);           /* no room left: the map is full */
     }
 }
 
-/* One step of the snake. Called by the step scheduler in GameplayUpdate().
- * Kept separate so the scheduler can later be switched from a fixed
- * timer to the music beat without touching the movement rules. */
+/* One step of the snake. Called by the step scheduler (OnHalfBeat).
+ * The movement rules do not know about music at all: the scheduler
+ * decides WHEN to step, this function decides WHAT happens. */
 static void SnakeStep(Game *game)
 {
     GridPos next = SnakeNextHead(&game->snake);
     if (WillCollide(game, next)) {
-        game->screen = SCREEN_GAME_OVER;
+        EndRound(game, false);
         return;
     }
 
@@ -119,19 +132,41 @@ static void SnakeStep(Game *game)
     }
 }
 
-void GameplayUpdate(Game *game)
+/* Called once for every half beat (h = 0, 1, 2, ... ; even = on the beat).
+ * Normally the snake steps only on the beat. Half beats exist so the
+ * Speed Booster can add a second step between two beats. */
+static void OnHalfBeat(Game *game, long h)
 {
-    HandleDirectionInput(game);
-
-    /* Step scheduler: fixed time interval for now. */
-    game->stepTimer += GetFrameTime();
-    /* If the browser tab was hidden, frame time can be huge. Never
-     * catch up more than one step, or the snake would teleport. */
-    if (game->stepTimer > 2.0f * SNAKE_STEP_SECONDS) {
-        game->stepTimer = SNAKE_STEP_SECONDS;
+    if (h < COUNT_IN_BEATS * 2) {
+        return;                     /* still counting in: do not move */
     }
-    while (game->stepTimer >= SNAKE_STEP_SECONDS && game->screen == SCREEN_PLAYING) {
-        game->stepTimer -= SNAKE_STEP_SECONDS;
+    bool onBeat = (h % 2 == 0);
+    if (onBeat) {
         SnakeStep(game);
     }
+}
+
+/* Step scheduler: turns the beat clock into calls to OnHalfBeat(). */
+static void RunStepScheduler(Game *game)
+{
+    /* Steps happen STEP_LATE_GRACE_MS after the beat (see config.h). */
+    double graceBeats = STEP_LATE_GRACE_MS / 1000.0 * game->rhythm.bpm / 60.0;
+    long half = (long)floor((game->rhythm.beat - graceBeats) * 2.0);
+
+    /* After a long pause (e.g. hidden browser tab) do not replay every
+     * missed half beat at once, or the snake would teleport. */
+    if (half - game->lastHalfBeat > 2) {
+        game->lastHalfBeat = half - 1;
+    }
+    while (game->lastHalfBeat < half && game->screen == SCREEN_PLAYING) {
+        game->lastHalfBeat++;        OnHalfBeat(game, game->lastHalfBeat);
+    }
+}
+
+void GameplayUpdate(Game *game)
+{
+    RhythmUpdateClock(&game->rhythm, AudioMusicBeat(&game->audio),
+                      AudioMusicClockOk(&game->audio), GetFrameTime());
+    HandleDirectionInput(game);
+    RunStepScheduler(game);
 }

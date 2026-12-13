@@ -11,6 +11,8 @@
  *   draw.c      drawing of the board, snake and HUD
  *   map.c       the grid (malloc'd), snake.c the snake (malloc'd ring buffer)
  *   spawn.c     random placement with rand()
+ *   audio.c     real-time music synthesizer + sound effects
+ *   rhythm.c    beat clock and timing judgement
  *
  * AI disclosure: initial version drafted with Claude (Anthropic).
  * Checked by: compiling for desktop and web and running both builds.
@@ -22,6 +24,8 @@
 #include "raylib.h"
 #include "map.h"
 #include "snake.h"
+#include "audio.h"
+#include "rhythm.h"
 
 /* Which screen the game is currently showing. */
 typedef enum {
@@ -46,16 +50,19 @@ typedef struct {
     GameScreen screen;  /* current screen */
     Map map;            /* the grid (cells allocated with malloc) */
     Snake snake;        /* the snake (body allocated with malloc) */
+    Audio audio;        /* music synthesizer and sound effects */
+    Rhythm rhythm;      /* beat clock, judgement, combo */
 
     /* Menus */
     MapInput mapInput;  /* map size input screen */
     int menuSelection;  /* end-of-round prompt: 0 = New Game, 1 = Quit */
     bool quitRequested; /* set by "Quit" on desktop to leave the main loop */
+    bool showDebug;     /* F3: show clock / audio diagnostics */
 
     /* Progress of the current round */
     int foodEaten;      /* food eaten this round */
     int foodTarget;     /* food needed to win (depends on map size) */
-    float stepTimer;    /* seconds since the snake's last step */
+    long lastHalfBeat;  /* last half-beat the step scheduler handled */
 
     /* Layout, recomputed whenever the map size changes */
     int cellSize;       /* size of one grid cell in pixels */

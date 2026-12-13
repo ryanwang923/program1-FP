@@ -30,7 +30,36 @@
 
 /* ---------- Snake ---------- */
 #define SNAKE_START_LENGTH  3     /* segments at the start of a round (must fit in a 5-wide map) */
-#define SNAKE_STEP_SECONDS  0.15f /* seconds between two steps (temporary: will follow the music beat) */
+
+/* ---------- Music and beat ---------- */
+/* The snake takes ONE step per beat, so BPM is the snake's speed:
+ * 100 BPM = 100 steps per minute. */
+#define BASE_BPM            100.0f  /* tempo of level 1 */
+#define COUNT_IN_BEATS      4       /* beats of count-in before the snake moves */
+#define MUSIC_VOLUME        0.6f    /* 0.0 = silent, 1.0 = full */
+#define AUDIO_SAMPLE_RATE   44100   /* samples per second */
+/* Samples per stream buffer (2048 = ~46 ms). Two buffers are queued, so
+ * the music keeps playing even if the game drops to ~15 frames per second. */
+#define AUDIO_BUFFER_FRAMES 2048
+
+/* Steps happen this many ms AFTER the beat, so a key pressed slightly
+ * late (but still in the PERFECT window) still turns the snake on this beat. */
+#define STEP_LATE_GRACE_MS  60.0f
+
+/* Default calibration: how much later than computed the player hears the
+ * music (speaker / browser delay). Adjustable in game with [ and ]. */
+#if defined(PLATFORM_WEB)
+#define DEFAULT_AUDIO_OFFSET_MS 40.0f
+#else
+#define DEFAULT_AUDIO_OFFSET_MS 10.0f
+#endif
+
+/* ---------- Timing judgement ---------- */
+#define PERFECT_WINDOW_MS   60.0f   /* |error| <= this -> PERFECT */
+#define GOOD_WINDOW_MS      130.0f  /* |error| <= this -> GOOD, else MISS */
+#define COMBO_FOR_X2        8       /* combo needed for a x2 score multiplier */
+#define COMBO_FOR_X3        16
+#define COMBO_FOR_X4        32
 
 /* ---------- Food and win condition ---------- */
 /* The player wins after eating `target` pieces of food, where

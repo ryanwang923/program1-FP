@@ -14,6 +14,7 @@
 #include "../src/map.h"
 #include "../src/snake.h"
 #include "../src/spawn.h"
+#include "../src/rhythm.h"
 
 /* Counts failures without any global variable: the counter is passed in. */
 #define CHECK(failures, cond)                                              \
@@ -147,6 +148,28 @@ static void TestObstaclePlacement(int *failures)
     CHECK(failures, disconnected == 0);
 }
 
+static void TestJudgement(int *failures)
+{
+    printf("Rhythm judgement windows and combo\n");
+    Rhythm r = { 0 };
+    RhythmReset(&r, 100.0f);    /* 100 BPM: one beat = 600 ms */
+
+    r.beat = 4.0 + 30.0 / 600.0;        /* 30 ms late  */
+    CHECK(failures, RhythmJudge(&r) == JUDGE_PERFECT);
+    r.beat = 4.0 + 40.0 / 600.0;        /* same beat again */
+    CHECK(failures, RhythmJudge(&r) == JUDGE_NONE);
+    r.beat = 5.0 - 100.0 / 600.0;       /* 100 ms early */
+    CHECK(failures, RhythmJudge(&r) == JUDGE_GOOD);
+    CHECK(failures, r.combo == 2);
+    r.beat = 6.0 + 250.0 / 600.0;       /* 250 ms late */
+    CHECK(failures, RhythmJudge(&r) == JUDGE_MISS);
+    CHECK(failures, r.combo == 0 && r.maxCombo == 2);
+
+    r.combo = COMBO_FOR_X2;  CHECK(failures, RhythmMultiplier(&r) == 2);
+    r.combo = COMBO_FOR_X4;  CHECK(failures, RhythmMultiplier(&r) == 4);
+    CHECK(failures, RhythmErrorMs(7.95, 100.0f) < -29.9 && RhythmErrorMs(7.95, 100.0f) > -30.1);
+}
+
 int main(void)
 {
     int failures = 0;
@@ -158,6 +181,7 @@ int main(void)
     TestSpawnNeverOnSnake(&failures);
     TestConnectivity(&failures);
     TestObstaclePlacement(&failures);
+    TestJudgement(&failures);
 
     printf("\n%s (%d failure%s)\n", failures == 0 ? "ALL TESTS PASSED" : "TESTS FAILED",
            failures, failures == 1 ? "" : "s");

@@ -33,7 +33,7 @@ run: $(OUT)
 
 # Automated logic tests (no window needed). Only the modules that do not
 # use raylib are linked in.
-TEST_SRC = tests/test_logic.c src/map.c src/snake.c src/spawn.c
+TEST_SRC = tests/test_logic.c src/map.c src/snake.c src/spawn.c src/rhythm.c
 TEST_OUT = build/test_logic.exe
 
 test: $(TEST_SRC) $(HEADERS) | build

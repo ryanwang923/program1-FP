@@ -32,12 +32,18 @@ Game *GameCreate(void)
     SetTargetFPS(TARGET_FPS);
     SetExitKey(KEY_NULL);   /* ESC must not close the window; use the Quit option */
 
+    AudioInit(&game->audio);    /* after InitWindow; the game also runs without sound */
+    game->rhythm.offsetMs = DEFAULT_AUDIO_OFFSET_MS;
+
     ScreensOpenMapInput(game);
     return game;
 }
 
 static void GameUpdate(Game *game)
 {
+    if (IsKeyPressed(KEY_F3)) {
+        game->showDebug = !game->showDebug;
+    }
     switch (game->screen) {
         case SCREEN_MAP_INPUT: ScreensUpdateMapInput(game); break;
         case SCREEN_PLAYING:   GameplayUpdate(game);        break;
@@ -67,12 +73,19 @@ static void GameDraw(const Game *game)
             ScreensDrawGoodbye(game);
             break;
     }
+    if (game->showDebug) {
+        DrawText(TextFormat("FPS %d  beat %.2f  music %.2f  clockOk %d  offset %.0f ms",
+                            GetFPS(), game->rhythm.beat, AudioMusicBeat(&game->audio),
+                            AudioMusicClockOk(&game->audio), game->rhythm.offsetMs),
+                 10, SCREEN_HEIGHT - 24, 18, YELLOW);
+    }
     EndDrawing();
 }
 
 void GameRunFrame(void *arg)
 {
     Game *game = (Game *)arg;
+    AudioUpdate(&game->audio);  /* keep the music buffers filled */
     GameUpdate(game);
     GameDraw(game);
 }
@@ -89,6 +102,7 @@ void GameDestroy(Game *game)
     }
     SnakeDestroy(&game->snake);
     MapDestroy(&game->map);
+    AudioClose(&game->audio);
     CloseWindow();
     free(game);
 }
