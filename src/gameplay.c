@@ -13,13 +13,13 @@
 
 #include <math.h>
 
-/* Food needed to win on the current map (see WIN_* in config.h). */
-static int ComputeFoodTarget(const Map *map)
+/* Levels needed to win on the current map (see LEVELS_TO_WIN in config.h). */
+static int ComputeLevelsToWin(const Map *map)
 {
-    int target = (map->width * map->height) / WIN_CELLS_PER_FOOD;
-    if (target < WIN_FOOD_MIN) target = WIN_FOOD_MIN;
-    if (target > WIN_FOOD_MAX) target = WIN_FOOD_MAX;
-    return target;
+    int levels = (map->width * map->height) / 4 / FOOD_PER_LEVEL;
+    if (levels > LEVELS_TO_WIN) levels = LEVELS_TO_WIN;
+    if (levels < 1) levels = 1;
+    return levels;
 }
 
 bool GameplayStartRound(Game *game)
@@ -36,7 +36,8 @@ bool GameplayStartRound(Game *game)
     }
 
     game->foodEaten = 0;
-    game->foodTarget = ComputeFoodTarget(&game->map);
+    game->levelsToWin = ComputeLevelsToWin(&game->map);
+    game->foodTarget = game->levelsToWin * FOOD_PER_LEVEL;
     game->score = 0;
     game->newHighScore = false;
     game->level = 1;
@@ -168,7 +169,8 @@ static CrashCause CheckCollision(const Game *game, GridPos next)
     return CRASH_NONE;
 }
 
-/* Every FOOD_PER_LEVEL food: faster music (= faster snake) and more obstacles. */
+/* Every FOOD_PER_LEVEL food a level is cleared: faster music (= faster
+ * snake) and a few more obstacles. The snake keeps its length. */
 static void LevelUp(Game *game)
 {
     game->level++;

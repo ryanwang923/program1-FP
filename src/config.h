@@ -73,18 +73,20 @@
 #define SCORE_FOOD          100     /* per food, times the combo multiplier */
 #define SCORE_PERFECT       20      /* per PERFECT tap, times the multiplier */
 #define SCORE_GOOD          10      /* per GOOD tap, times the multiplier */
-#define FOOD_PER_LEVEL      4       /* food needed for the next level */
+#define FOOD_PER_LEVEL      3       /* food needed to clear a level */
 #define BPM_PER_LEVEL       10.0f   /* each level makes the music this much faster */
 #define MAX_BPM             150.0f  /* tempo never goes above this */
 #define LEVEL_UP_OBSTACLES  2       /* obstacles added at each level-up */
 
-/* ---------- Food and win condition ---------- */
-/* The player wins after eating `target` pieces of food, where
- * target = (map cells / WIN_CELLS_PER_FOOD), limited to [WIN_FOOD_MIN, WIN_FOOD_MAX].
- * e.g. 5 x 5 -> 5 food, 10 x 10 -> 6 food, 20 x 15 -> 20 food. */
-#define WIN_CELLS_PER_FOOD  15
-#define WIN_FOOD_MIN        5
-#define WIN_FOOD_MAX        20
+/* ---------- Win condition ---------- */
+/* The player wins after clearing LEVELS_TO_WIN levels (FOOD_PER_LEVEL food
+ * each). The snake keeps its length from level to level. On small maps
+ * fewer levels are needed, so that the snake never has to fill more than
+ * about a quarter of the map: levels = min(LEVELS_TO_WIN, cells / 4 / FOOD_PER_LEVEL).
+ * e.g. 5 x 5 -> 2 levels (6 food), 20 x 15 -> 5 levels (15 food). */
+#define LEVELS_TO_WIN       5
+
+/* ---------- Food ---------- */
 #define BOOSTER_FOOD_CHANCE 30    /* % chance that new food is booster food */
 
 /* ---------- Boosters (see booster.h for how each one works) ---------- */

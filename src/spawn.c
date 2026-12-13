@@ -87,9 +87,11 @@ int SpawnObstacles(Map *map, const Snake *snake, int count)
         if (distance <= OBSTACLE_SAFE_DISTANCE) {
             continue;
         }
-        /* Also keep the head's whole row free, so the path straight
-         * ahead is never blocked right after the round starts. */
-        if (p.y == head.y) {
+        /* Also keep the head's line of movement free (its row when moving
+         * left / right, its column when moving up / down), so a new
+         * obstacle never appears straight in front of the snake. */
+        bool horizontal = (snake->dir == DIR_LEFT || snake->dir == DIR_RIGHT);
+        if (horizontal ? (p.y == head.y) : (p.x == head.x)) {
             continue;
         }
 

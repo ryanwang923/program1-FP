@@ -321,8 +321,9 @@ void ScreensDrawRoundEnd(const Game *game)
     } else {
         DrawCentered(TextFormat("High score: %d", game->highScore), 355, 22, COLOR_DIM_TEXT);
     }
-    DrawCentered(TextFormat("Food %d / %d    Length %d    Level %d",
-                            game->foodEaten, game->foodTarget, game->snake.length, game->level),
+    DrawCentered(TextFormat("Level %d / %d    Food %d / %d    Length %d",
+                            game->level, game->levelsToWin, game->foodEaten, game->foodTarget,
+                            game->snake.length),
                  285, 22, COLOR_DIM_TEXT);
     DrawCentered(TextFormat("Perfect %d    Good %d    Miss %d    Best combo %d",
                             r->perfects, r->goods, r->misses, r->maxCombo),

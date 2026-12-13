@@ -252,13 +252,15 @@ static void DrawHud(const Game *game)
 {
     const Rhythm *r = &game->rhythm;
     DrawStat("SCORE", TextFormat("%d", game->score), BOARD_MARGIN, RAYWHITE);
-    DrawStat("LEVEL", TextFormat("%d  (%.0f BPM)", game->level, r->bpm), BOARD_MARGIN + 190, RAYWHITE);
+    DrawStat("LEVEL", TextFormat("%d / %d  (%.0f BPM)", game->level, game->levelsToWin, r->bpm),
+             BOARD_MARGIN + 190, RAYWHITE);
 
-    /* Food progress bar */
+    /* Food progress bar for the current level */
     int barX = BOARD_MARGIN + 430, barW = 170;
-    DrawText(TextFormat("FOOD %d / %d", game->foodEaten, game->foodTarget), barX, 12, 18, COLOR_LABEL);
+    int inLevel = game->foodEaten - (game->level - 1) * FOOD_PER_LEVEL;
+    DrawText(TextFormat("FOOD %d / %d", inLevel, FOOD_PER_LEVEL), barX, 12, 18, COLOR_LABEL);
     DrawRectangle(barX, 42, barW, 18, COLOR_GRID_LIGHT);
-    DrawRectangle(barX, 42, barW * game->foodEaten / game->foodTarget, 18, COLOR_FOOD);
+    DrawRectangle(barX, 42, barW * inLevel / FOOD_PER_LEVEL, 18, COLOR_FOOD);
 
     /* Combo and multiplier */
     int multiplier = RhythmMultiplier(r);
@@ -305,7 +307,7 @@ static void DrawBanners(const Game *game)
 
     /* Level-up, for two beats. */
     if (game->level > 1 && beat - game->levelUpBeat < 2.0) {
-        const char *text = TextFormat("LEVEL %d!  %.0f BPM", game->level, game->rhythm.bpm);
+        const char *text = TextFormat("LEVEL %d - FASTER!  %.0f BPM", game->level, game->rhythm.bpm);
         DrawText(text, (SCREEN_WIDTH - MeasureText(text, 48)) / 2, SCREEN_HEIGHT / 2 - 24, 48, RAYWHITE);
     }
 }

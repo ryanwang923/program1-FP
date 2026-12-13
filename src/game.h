@@ -77,7 +77,8 @@ typedef struct {
 
     /* Progress of the current round */
     int foodEaten;      /* food eaten this round */
-    int foodTarget;     /* food needed to win (depends on map size) */
+    int levelsToWin;    /* levels to clear for a win (depends on map size) */
+    int foodTarget;     /* food needed to win = levelsToWin * FOOD_PER_LEVEL */
     int score;
     int highScore;      /* best score ever (saved by storage.c) */
     bool newHighScore;  /* this round beat the old high score */
