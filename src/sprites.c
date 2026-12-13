@@ -318,27 +318,19 @@ static Vector2 HeadPoint(Vector2 c, Vector2 fwd, float size, float along, float 
                       c.y + (fwd.y * along + side.y * across) * size };
 }
 
-/* A "D" shape in head coordinates: a straight back edge `back` (along),
- * `halfWidth` wide on each side, bulging `depth` forward. Drawn as a fan
- * of triangles from the middle of the straight edge. */
-static void HeadMouthShape(Vector2 c, Vector2 fwd, float s, float back, float halfWidth,
-                           float depth, Color color)
+/* An ellipse stretched `along` the moving direction and `across` it.
+ * The direction is always up / down / left / right, so swapping the two
+ * radii is enough to turn it. */
+static void HeadEllipse(Vector2 p, Vector2 fwd, float along, float across, Color color)
 {
-    Vector2 hub = HeadPoint(c, fwd, s, back, 0.0f);
-    Vector2 prev = HeadPoint(c, fwd, s, back, -halfWidth);
-    for (int i = 1; i <= 12; i++) {
-        float t = (-90.0f + 15.0f * (float)i) * DEG2RAD;
-        Vector2 p = HeadPoint(c, fwd, s, back + depth * cosf(t), halfWidth * sinf(t));
-        SpriteTriangle(hub, prev, p, color);
-        prev = p;
-    }
+    bool horizontal = fabsf(fwd.x) > 0.5f;
+    DrawEllipse((int)p.x, (int)p.y, horizontal ? along : across, horizontal ? across : along, color);
 }
 
 void SpriteLizardHead(Vector2 c, Vector2 fwd, float size, float mouthOpen, bool blink)
 {
     float s = size;
     float line = fmaxf(1.5f, s * 0.04f);
-    float o = line / s;                     /* outline width in head units */
 
     /* Beard frill: spikes only on the back half, the side that joins the
      * body (angle 180 degrees = straight backwards). */
@@ -355,14 +347,15 @@ void SpriteLizardHead(Vector2 c, Vector2 fwd, float size, float mouthOpen, bool 
     DrawCircleV(c, s * 0.44f + line, LIZARD_LINE);
     DrawCircleV(c, s * 0.44f, LIZARD_SKIN);
 
-    /* Big open mouth, shaped like a "D": a straight upper-lip edge across
-     * the face and a round chin edge in front. Pale inside, orange tongue
-     * at the bottom. It opens wider on the beat. */
-    float back = -0.07f, half = 0.3f + 0.05f * mouthOpen;
-    float depth = 0.15f + 0.22f * mouthOpen;
-    HeadMouthShape(c, fwd, s, back - o, half + o, depth + 2 * o, LIZARD_LINE);
-    HeadMouthShape(c, fwd, s, back, half, depth, LIZARD_MOUTH);
-    HeadMouthShape(c, fwd, s, back + depth * 0.45f, half * 0.7f, depth * 0.5f, LIZARD_TONGUE);
+    /* Big oval mouth in the front half of the face: pale inside, orange
+     * tongue deeper in. mouthOpen makes it taller (along the moving
+     * direction) and a little wider. */
+    Vector2 m = HeadPoint(c, fwd, s, 0.14f, 0.0f);
+    float along = s * (0.07f + 0.16f * mouthOpen), across = s * (0.26f + 0.05f * mouthOpen);
+    HeadEllipse(m, fwd, along + line, across + line, LIZARD_LINE);
+    HeadEllipse(m, fwd, along, across, LIZARD_MOUTH);
+    HeadEllipse(HeadPoint(c, fwd, s, 0.14f + 0.05f * mouthOpen, 0.0f), fwd,
+                along * 0.5f, across * 0.55f, LIZARD_TONGUE);
 
     /* Two small dot eyes above the mouth (short lines when blinking). */
     for (int k = -1; k <= 1; k += 2) {

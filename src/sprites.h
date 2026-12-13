@@ -33,7 +33,7 @@ void SpriteStone(Rectangle cell, int x, int y);
 void SpriteObstacle(ObstacleKind kind, Rectangle cell, int x, int y, float scale, float pulse);
 
 /* The snake's head: a cartoon bearded dragon with an orange face, beard
- * spikes on the side that joins the body, small eyes and a big "D"-shaped
+ * spikes on the side that joins the body, small eyes and a big oval
  * open mouth.
  *   fwd       unit vector of the moving direction (the head turns with it)
  *   size      cell size in pixels
