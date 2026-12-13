@@ -28,6 +28,7 @@
 #define COLOR_LIFE_TEXT  (Color){ 255, 120, 140, 255 }
 #define COLOR_BOOSTER_TEXT (Color){ 255, 205, 70, 255 }
 #define GUIDE_ICON_SIZE  54.0f      /* size of the food pictures in the guide */
+#define GUIDE_HEIGHT     276.0f     /* height of the "how to play" panel */
 
 /* ---------- Small drawing helpers ---------- */
 
@@ -222,9 +223,9 @@ static void GuideBooster(const Game *game, const char *name, const char *effect,
 /* "How to play" panel: the food pictures with what eating them does,
  * what ends the game, and the rhythm rules. Every number comes from
  * config.h, so the text stays correct after changing a constant. */
-static void DrawGuide(const Game *game)
+static void DrawGuide(const Game *game, float top)
 {
-    Rectangle panel = { 60, 318, SCREEN_WIDTH - 120, 292 };
+    Rectangle panel = { 60, top, SCREEN_WIDTH - 120, GUIDE_HEIGHT };
     DrawRectangleRounded(panel, 0.06f, 8, COLOR_PANEL);
     DrawRectangleRoundedLinesEx(panel, 0.06f, 8, 2.0f, COLOR_FIELD);
     GuideText(game, "HOW TO PLAY", panel.x + 24, panel.y + 12, 22, COLOR_TITLE);
@@ -255,7 +256,8 @@ static void DrawGuide(const Game *game)
     float cell = GUIDE_ICON_SIZE;
     SpriteObstacle(OBSTACLE_STONE, (Rectangle){ rx - cell / 2, y, cell, cell }, 0, 0, 1.0f, 0.0f);
     GuideText(game, "Obstacles, walls, your own body", rtx, y, 20, RAYWHITE);
-    GuideText(game, "hitting one = game over", rtx, y + 25, 17, COLOR_DIM_TEXT);
+    GuideText(game, "hitting one = LIFE -1", rtx, y + 25, 17, COLOR_LIFE_TEXT);
+    GuideText(game, "no life left = game over", rtx, y + 45, 17, COLOR_DIM_TEXT);
 
     y += 72;
     GuideText(game, "W A S D  -  turn the snake", rx - 22, y, 18, RAYWHITE);
@@ -282,7 +284,7 @@ void ScreensDrawMapInput(const Game *game)
                                       MAP_MIN_SIZE, MAP_MAX_SIZE), 278, 20, RAYWHITE);
     }
 
-    DrawGuide(game);
+    DrawGuide(game, 322);
 
     DrawCentered(game, "Type numbers    TAB / arrows: switch field    ENTER: start", 628, 18, COLOR_DIM_TEXT);
     DrawOffsetLine(game, 656);
@@ -379,33 +381,36 @@ void ScreensDrawRoundEnd(const Game *game)
     bool won = (game->screen == SCREEN_WIN);
     DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(BLACK, 0.7f));
     const Rhythm *r = &game->rhythm;
-    DrawCentered(game, won ? "YOU WIN!" : "GAME OVER", 110, 72, won ? GOLD : RED);
+    DrawCentered(game, won ? "YOU WIN!" : "GAME OVER", 24, 60, won ? GOLD : RED);
     if (!won) {
         const char *cause = "";
         if (game->crashCause == CRASH_WALL)     cause = "You hit the wall";
         if (game->crashCause == CRASH_OBSTACLE) cause = "You hit an obstacle";
         if (game->crashCause == CRASH_SELF)     cause = "You bit yourself";
-        DrawCentered(game, cause, 188, 24, COLOR_DIM_TEXT);
+        DrawCentered(game, cause, 90, 22, COLOR_DIM_TEXT);
     }
-    DrawCentered(game, TextFormat("SCORE  %d", game->score), 225, 40, RAYWHITE);
-    if (game->newHighScore) {
-        DrawCentered(game, "NEW HIGH SCORE!", 355, 28, GOLD);
-    } else {
-        DrawCentered(game, TextFormat("High score: %d", game->highScore), 355, 22, COLOR_DIM_TEXT);
-    }
+    DrawCentered(game, TextFormat("SCORE  %d", game->score), 120, 36, RAYWHITE);
     DrawCentered(game, TextFormat("Level %d / %d    Food %d / %d    Length %d",
                             game->level, game->levelsToWin, game->foodEaten, game->foodTarget,
                             game->snake.length),
-                 285, 22, COLOR_DIM_TEXT);
+                 166, 20, COLOR_DIM_TEXT);
     DrawCentered(game, TextFormat("Perfect %d    Good %d    Miss %d    Best combo %d",
                             r->perfects, r->goods, r->misses, r->maxCombo),
-                 318, 22, COLOR_DIM_TEXT);
+                 192, 20, COLOR_DIM_TEXT);
+    if (game->newHighScore) {
+        DrawCentered(game, "NEW HIGH SCORE!", 220, 24, GOLD);
+    } else {
+        DrawCentered(game, TextFormat("High score: %d", game->highScore), 222, 20, COLOR_DIM_TEXT);
+    }
 
-    DrawMenuOption(game, "New Game", 400, game->menuSelection == 0);
-    DrawMenuOption(game, "Quit", 460, game->menuSelection == 1);
-    DrawCentered(game, "W / S to choose, ENTER to confirm  (N / Q shortcuts)", 560, 20, COLOR_DIM_TEXT);
+    DrawMenuOption(game, "New Game", 262, game->menuSelection == 0);
+    DrawMenuOption(game, "Quit", 316, game->menuSelection == 1);
+    DrawCentered(game, "W / S to choose, ENTER to confirm  (N / Q shortcuts)", 370, 18, COLOR_DIM_TEXT);
+
+    /* The same "how to play" panel as on the start screen, as a reminder
+     * before the next round. */
+    DrawGuide(game, SCREEN_HEIGHT - GUIDE_HEIGHT - 16);
 }
-
 /* ---------- Goodbye (web) ---------- */
 
 void ScreensUpdateGoodbye(Game *game)
