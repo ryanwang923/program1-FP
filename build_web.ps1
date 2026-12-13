@@ -3,9 +3,10 @@
 # Usage (PowerShell, in the project folder):
 #   .\build_web.ps1            build into build\web\
 #   .\build_web.ps1 -Serve     build, then serve on http://localhost:8080
+#   .\build_web.ps1 -Zip       build, then pack build\rhythm_snake_web.zip for itch.io
 #
-# Output: build\web\index.html (+ .js, .wasm). Zip the contents of
-# build\web\ and upload the zip to itch.io as an "HTML" project.
+# Output: build\web\index.html (+ .js, .wasm). Upload the zip made by -Zip
+# to itch.io as an "HTML" project (index.html must be at the top of the zip).
 #
 # Requires: emsdk installed in C:\emsdk, raylib built for the web
 # (libraylib.web.a) in C:\raylib-src\src. Change the paths below if needed.
@@ -15,6 +16,7 @@
 
 param(
     [switch]$Serve,
+    [switch]$Zip,
     [string]$EmsdkPath  = 'C:\emsdk',
     [string]$RaylibSrc  = 'C:\raylib-src\src'
 )
@@ -36,10 +38,16 @@ emcc $sources `
     -I $RaylibSrc `
     (Join-Path $RaylibSrc 'libraylib.web.a') `
     -sUSE_GLFW=3 `
-    -sALLOW_MEMORY_GROWTH=1
+    -sALLOW_MEMORY_GROWTH=1 `
+    --shell-file web\shell.html
 
 if ($LASTEXITCODE -ne 0) { throw 'emcc failed' }
 Write-Host 'Web build done: build\web\index.html'
+
+if ($Zip) {
+    Compress-Archive -Path 'build\web\*' -DestinationPath 'build\rhythm_snake_web.zip' -Force
+    Write-Host 'Zip for itch.io: build\rhythm_snake_web.zip'
+}
 
 if ($Serve) {
     Write-Host 'Serving on http://localhost:8080 (Ctrl+C to stop)'

@@ -9,6 +9,7 @@
 #include "draw.h"
 #include "gameplay.h"
 #include "screens.h"
+#include "storage.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -34,6 +35,7 @@ Game *GameCreate(void)
 
     AudioInit(&game->audio);    /* after InitWindow; the game also runs without sound */
     game->rhythm.offsetMs = DEFAULT_AUDIO_OFFSET_MS;
+    game->highScore = StorageLoadHighScore();
 
     ScreensOpenMapInput(game);
     return game;
@@ -47,6 +49,7 @@ static void GameUpdate(Game *game)
     switch (game->screen) {
         case SCREEN_MAP_INPUT: ScreensUpdateMapInput(game); break;
         case SCREEN_PLAYING:   GameplayUpdate(game);        break;
+        case SCREEN_PAUSED:    ScreensUpdatePaused(game);   break;
         case SCREEN_GAME_OVER:
         case SCREEN_WIN:       ScreensUpdateRoundEnd(game); break;
         case SCREEN_GOODBYE:   ScreensUpdateGoodbye(game);  break;
@@ -63,6 +66,10 @@ static void GameDraw(const Game *game)
             break;
         case SCREEN_PLAYING:
             DrawPlayfield(game);
+            break;
+        case SCREEN_PAUSED:
+            DrawPlayfield(game);
+            ScreensDrawPaused(game);
             break;
         case SCREEN_GAME_OVER:
         case SCREEN_WIN:

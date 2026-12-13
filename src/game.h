@@ -15,6 +15,7 @@
  *   rhythm.c    beat clock and timing judgement
  *   booster.c   Speed Booster, Size Reducer, Extra Life
  *   effects.c   particles and screen shake
+ *   storage.c   high score file / browser storage
  *
  * AI disclosure: initial version drafted with Claude (Anthropic).
  * Checked by: compiling for desktop and web and running both builds.
@@ -35,6 +36,7 @@
 typedef enum {
     SCREEN_MAP_INPUT = 0,   /* player types the map width and height */
     SCREEN_PLAYING,
+    SCREEN_PAUSED,          /* P or ESC while playing */
     SCREEN_GAME_OVER,       /* end-of-round prompt after losing */
     SCREEN_WIN,             /* end-of-round prompt after winning */
     SCREEN_GOODBYE          /* web only: shown after choosing Quit */
@@ -69,6 +71,8 @@ typedef struct {
     int foodEaten;      /* food eaten this round */
     int foodTarget;     /* food needed to win (depends on map size) */
     int score;
+    int highScore;      /* best score ever (saved by storage.c) */
+    bool newHighScore;  /* this round beat the old high score */
     int level;          /* starts at 1; higher level = faster music */
     double levelUpBeat; /* beat of the last level-up (for the banner) */
     Judgement lastJudgement;   /* last PERFECT / GOOD / MISS, for display */

@@ -9,6 +9,7 @@
 #include "spawn.h"
 #include "booster.h"
 #include "draw.h"
+#include "storage.h"
 
 #include <math.h>
 
@@ -37,6 +38,7 @@ bool GameplayStartRound(Game *game)
     game->foodEaten = 0;
     game->foodTarget = ComputeFoodTarget(&game->map);
     game->score = 0;
+    game->newHighScore = false;
     game->level = 1;
     game->lastJudgement = JUDGE_NONE;
     game->lastHalfBeat = -1000;   /* nothing handled yet */
@@ -68,7 +70,24 @@ static void EndRound(Game *game, bool won)
     Vector2 head = DrawCellCenter(game, SnakeSegment(&game->snake, 0));
     EffectsBurst(&game->fx, head, won ? GOLD : RED, 80, won ? 380.0f : 300.0f);
     EffectsShake(&game->fx, won ? SHAKE_EAT : SHAKE_CRASH);
+
+    if (game->score > game->highScore) {
+        game->highScore = game->score;
+        game->newHighScore = true;
+        StorageSaveHighScore(game->score);
+    }
     game->screen = won ? SCREEN_WIN : SCREEN_GAME_OVER;
+}
+
+void GameplaySetPaused(Game *game, bool paused)
+{
+    AudioMusicSetPaused(&game->audio, paused);
+    game->screen = paused ? SCREEN_PAUSED : SCREEN_PLAYING;
+}
+
+void GameplayQuitRound(Game *game)
+{
+    AudioMusicStop(&game->audio);
 }
 
 /* Judges the timing of a W/A/S/D press and adds the bonus score.
@@ -110,6 +129,9 @@ static void HandleDirectionInput(Game *game)
             case KEY_A: SnakeSetDirection(&game->snake, DIR_LEFT);  break;
             case KEY_S: SnakeSetDirection(&game->snake, DIR_DOWN);  break;
             case KEY_D: SnakeSetDirection(&game->snake, DIR_RIGHT); break;
+            case KEY_P: case KEY_ESCAPE:
+                GameplaySetPaused(game, true);
+                return;
             default: isMove = false; break;
         }
         if (isMove) {

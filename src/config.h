@@ -54,6 +54,9 @@
 #define DEFAULT_AUDIO_OFFSET_MS 10.0f
 #endif
 
+#define OFFSET_STEP_MS      10.0f   /* one press of [ or ] */
+#define OFFSET_LIMIT_MS     300.0f  /* offset is limited to +/- this */
+
 /* ---------- Timing judgement ---------- */
 #define PERFECT_WINDOW_MS   60.0f   /* |error| <= this -> PERFECT */
 #define GOOD_WINDOW_MS      130.0f  /* |error| <= this -> GOOD, else MISS */

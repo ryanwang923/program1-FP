@@ -19,4 +19,10 @@ bool GameplayStartRound(Game *game);
 /* Per-frame update while the screen is SCREEN_PLAYING. */
 void GameplayUpdate(Game *game);
 
+/* Pauses / resumes the round (music included). */
+void GameplaySetPaused(Game *game, bool paused);
+
+/* Leaves the current round without a result (from the pause menu). */
+void GameplayQuitRound(Game *game);
+
 #endif /* GAMEPLAY_H */

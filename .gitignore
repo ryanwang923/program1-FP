@@ -9,3 +9,6 @@ build/
 *.swp
 Thumbs.db
 desktop.ini
+
+# Saved high score (desktop build)
+highscore.txt

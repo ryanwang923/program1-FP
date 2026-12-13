@@ -20,6 +20,10 @@ void ScreensOpenMapInput(Game *game);
 void ScreensUpdateMapInput(Game *game);
 void ScreensDrawMapInput(const Game *game);
 
+/* Pause menu: resume, quit to the map screen, or adjust the audio offset. */
+void ScreensUpdatePaused(Game *game);
+void ScreensDrawPaused(const Game *game);
+
 /* End of round: "New Game" goes back to the map input screen,
  * "Quit" closes the program (desktop) or shows a goodbye screen (web). */
 void ScreensUpdateRoundEnd(Game *game);

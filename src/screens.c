@@ -32,6 +32,26 @@ static Rectangle FieldRect(int index)
     return (Rectangle){ SCREEN_WIDTH / 2.0f - 160 + index * 180, 300, 140, 70 };
 }
 
+/* ---------- Audio offset calibration ---------- */
+
+/* [ and ] change the audio offset: if taps feel "late" even when they
+ * are on the beat you hear, the sound reaches you later than computed
+ * (speaker / browser delay), so increase the offset. */
+static void AdjustOffset(Game *game, int key)
+{
+    float *offset = &game->rhythm.offsetMs;
+    if (key == KEY_LEFT_BRACKET)  *offset -= OFFSET_STEP_MS;
+    if (key == KEY_RIGHT_BRACKET) *offset += OFFSET_STEP_MS;
+    if (*offset < -OFFSET_LIMIT_MS) *offset = -OFFSET_LIMIT_MS;
+    if (*offset > OFFSET_LIMIT_MS)  *offset = OFFSET_LIMIT_MS;
+}
+
+static void DrawOffsetLine(const Game *game, int y)
+{
+    DrawCentered(TextFormat("Audio offset: %+.0f ms   ( [ and ] to adjust if taps feel early / late )",
+                            game->rhythm.offsetMs), y, 18, COLOR_DIM_TEXT);
+}
+
 /* ---------- Map size input ---------- */
 
 void ScreensOpenMapInput(Game *game)
@@ -134,6 +154,9 @@ void ScreensUpdateMapInput(Game *game)
             case KEY_ENTER: case KEY_KP_ENTER:
                 ConfirmMapInput(game);
                 return;
+            case KEY_LEFT_BRACKET: case KEY_RIGHT_BRACKET:
+                AdjustOffset(game, key);
+                break;
             default:
                 break;
         }
@@ -186,8 +209,46 @@ void ScreensDrawMapInput(const Game *game)
         DrawCentered(in->error, 440, 24, RED);
     }
 
-    DrawCentered("Type numbers   TAB / arrows: switch field   ENTER: start", 520, 20, RAYWHITE);
-    DrawCentered("In game:  W A S D to turn", 560, 20, RAYWHITE);
+    DrawCentered("Type numbers   TAB / arrows: switch field   ENTER: start", 500, 20, RAYWHITE);
+    DrawCentered("In game:  W A S D to turn - tap ON THE BEAT for combo points   P / ESC: pause",
+                 535, 20, RAYWHITE);
+    DrawCentered("Every W/A/S/D press counts as a tap, even straight ahead.", 565, 18, COLOR_DIM_TEXT);
+    DrawOffsetLine(game, 620);
+    if (game->highScore > 0) {
+        DrawCentered(TextFormat("High score: %d", game->highScore), 660, 22, GOLD);
+    }
+}
+
+/* ---------- Pause ---------- */
+
+void ScreensUpdatePaused(Game *game)
+{
+    int key = GetKeyPressed();
+    while (key != 0) {
+        switch (key) {
+            case KEY_P: case KEY_ESCAPE: case KEY_ENTER: case KEY_SPACE:
+                GameplaySetPaused(game, false);
+                return;
+            case KEY_Q:
+                GameplayQuitRound(game);
+                ScreensOpenMapInput(game);
+                return;
+            case KEY_LEFT_BRACKET: case KEY_RIGHT_BRACKET:
+                AdjustOffset(game, key);
+                break;
+            default:
+                break;
+        }
+        key = GetKeyPressed();
+    }
+}
+
+void ScreensDrawPaused(const Game *game)
+{
+    DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(BLACK, 0.6f));
+    DrawCentered("PAUSED", 240, 64, RAYWHITE);
+    DrawCentered("P / ESC / ENTER: resume      Q: quit to the map screen", 340, 22, RAYWHITE);
+    DrawOffsetLine(game, 400);
 }
 
 /* ---------- End of round: New Game / Quit ---------- */
@@ -242,6 +303,11 @@ void ScreensDrawRoundEnd(const Game *game)
     const Rhythm *r = &game->rhythm;
     DrawCentered(won ? "YOU WIN!" : "GAME OVER", 130, 72, won ? GOLD : RED);
     DrawCentered(TextFormat("SCORE  %d", game->score), 225, 40, RAYWHITE);
+    if (game->newHighScore) {
+        DrawCentered("NEW HIGH SCORE!", 355, 28, GOLD);
+    } else {
+        DrawCentered(TextFormat("High score: %d", game->highScore), 355, 22, COLOR_DIM_TEXT);
+    }
     DrawCentered(TextFormat("Food %d / %d    Length %d    Level %d",
                             game->foodEaten, game->foodTarget, game->snake.length, game->level),
                  285, 22, COLOR_DIM_TEXT);
