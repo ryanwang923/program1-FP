@@ -1,14 +1,14 @@
 /*
  * audio.c - Real-time music synthesizer and sound effects (see audio.h).
  *
- * Two songs, both a count-in bar followed by a 4-bar loop:
+ * Two songs, both a count-in bar followed by a loop:
  *   bar 0         count-in: a click on every beat ("1, 2, 3, 4")
- *   SONG_NORMAL   A minor, Am - F - C - G: snare on beats 2 and 4,
- *                 hi-hats on every 8th note, a syncopated bass and an
- *                 arpeggio (square-wave lead).
- *   SONG_INFINITE D minor, Dm - Bb - C - A: rolling 8th-note octave bass,
- *                 16th-note hi-hats and arpeggio (thin pulse-wave lead),
- *                 used by the Infinite Version.
+ *   SONG_NORMAL   4-bar loop, A minor, Am - F - C - G: snare on beats 2
+ *                 and 4, hi-hats on every 8th note, a syncopated triangle
+ *                 bass and a square-wave arpeggio.
+ *   SONG_INFINITE 8-bar loop, E minor, Em - C - G - D (Infinite Version):
+ *                 a sawtooth melody with vibrato, off-beat "pumping" saw
+ *                 bass, hand claps and open hi-hats.
  * In both songs the kick drum lands exactly on every beat, so it is the
  * sound the player should tap along with.
  *
@@ -25,6 +25,7 @@
 #define TWO_PI 6.28318530718f
 
 #define CHORD_COUNT 4   /* the loop is 4 bars, one chord per bar */
+#define INFINITE_SONG_BARS 8    /* the Infinite song's melody is 8 bars long */
 
 
 static float NoteToFreq(int midiNote)
@@ -94,38 +95,52 @@ static void NormalSongStep(Audio *a, int bar, int pos)
     }
 }
 
-/* Infinite Version song (D minor, Dm - Bb - C - A): faster-feeling and
- * more driving than the normal song, so the endless mode sounds different.
- *   - bass on every 8th note, jumping between low and high octave
- *   - hi-hat on every 16th note, open-sounding on the off-beats
- *   - snare on beats 2 and 4 plus a pickup hit at the end of each bar
- *   - a thin pulse-wave lead playing an up-and-down arpeggio on 16ths */
+/* Infinite Version song: an E-minor dance track (Em - C - G - D), built to
+ * sound clearly different from the normal song:
+ *   - a real 8-bar MELODY (held notes and rests) instead of an arpeggio,
+ *     played by a sawtooth lead with vibrato
+ *   - "pumping" sawtooth bass only on the off-beats (kick - BASS - kick - BASS)
+ *   - hand claps instead of a snare on beats 2 and 4
+ *   - open hi-hats on the off-beats
+ * `bar` = 0..7 (the melody is 8 bars; the chords repeat every 4). */
 static void InfiniteSongStep(Audio *a, int bar, int pos)
 {
-    const int chordRoots[CHORD_COUNT] = { 38, 46, 48, 45 };      /* D2 Bb2 C3 A2 */
-    const int chordTones[CHORD_COUNT][4] = {
-        { 74, 77, 81, 86 },     /* D minor:  D F A D */
-        { 70, 74, 77, 82 },     /* Bb major: Bb D F Bb */
-        { 72, 76, 79, 84 },     /* C major:  C E G C */
-        { 69, 73, 76, 81 },     /* A major:  A C# E A (pulls back to Dm) */
+    const int chordRoots[CHORD_COUNT] = { 40, 36, 43, 38 };      /* E2 C2 G2 D2 */
+    /* Melody: one MIDI note per 8th note, -1 = rest (the last note rings). */
+    const int melody[INFINITE_SONG_BARS][8] = {
+        { 76, -1, 79, -1, 83, -1, 81, 79 },     /* Em: E G B A G   */
+        { 76, -1, -1, -1, 72, -1, 74, 76 },     /* C:  E . C D E   */
+        { 74, -1, 71, -1, 74, -1, 79, -1 },     /* G:  D B D G     */
+        { 78, -1, -1, -1, 81, -1, 78, 74 },     /* D:  F# . A F# D */
+        { 76, -1, 79, -1, 83, -1, 88, -1 },     /* Em: E G B E(high) */
+        { 86, -1, 84, -1, 83, -1, 79, -1 },     /* C:  D C B G     */
+        { 83, -1, 81, -1, 79, -1, 74, -1 },     /* G:  B A G D     */
+        { 78, -1, -1, -1, 76, -1, -1, -1 },     /* D:  F# . E (back to the top) */
     };
-    /* Order in which the arpeggio walks through the 4 chord tones. */
-    const int arpOrder[8] = { 0, 1, 2, 3, 2, 1, 2, 3 };
 
-    if (pos == 4 || pos == 12 || pos == 15) {   /* beats 2, 4 and a pickup */
-        TriggerNote(&a->snare, 210.0f);
-        if (pos == 15) a->snare.env = 0.5f;     /* pickup is quieter */
+    if (pos == 4 || pos == 12) {            /* clap on beats 2 and 4 */
+        a->snare.env = 1.0f;
     }
-    a->hat.env = (pos % 4 == 2) ? 1.0f : 0.35f;
-    if (pos % 2 == 0) {
-        int octaveUp = (pos % 4 == 2) ? 12 : 0; /* off-beat 8ths jump up */
-        TriggerNote(&a->bass, NoteToFreq(chordRoots[bar] + octaveUp));
+    if (pos % 4 == 2) {                     /* off-beat: open hat + bass */
+        a->hat.env = 1.0f;
+        TriggerNote(&a->bass, NoteToFreq(chordRoots[bar % CHORD_COUNT]));
     }
-    if (pos % 2 == 1) {
-        TriggerNote(&a->lead, NoteToFreq(chordTones[bar][arpOrder[pos / 2]]));
-    } else {
-        TriggerNote(&a->lead, NoteToFreq(chordTones[bar][arpOrder[(pos / 2 + 4) % 8]] - 12));
+    if (pos % 2 == 0 && melody[bar][pos / 2] >= 0) {
+        TriggerNote(&a->lead, NoteToFreq(melody[bar][pos / 2]));
     }
+}
+
+/* Sets how fast each drum / instrument fades, which depends on the song
+ * (e.g. the Infinite song has longer melody notes and open hi-hats). */
+static void SetSongSound(Audio *a, SongId song)
+{
+    bool inf = (song == SONG_INFINITE);
+    a->kick.decay      = DecayFor(inf ? 0.16f : 0.12f);
+    a->kickPitchDecay  = DecayFor(0.03f);
+    a->snare.decay     = DecayFor(inf ? 0.09f : 0.07f);
+    a->hat.decay       = DecayFor(inf ? 0.06f : 0.02f);
+    a->bass.decay      = DecayFor(inf ? 0.13f : 0.22f);
+    a->lead.decay      = DecayFor(inf ? 0.35f : 0.10f);
 }
 
 /* Called whenever the music reaches a new 16th note. */
@@ -140,8 +155,9 @@ static void TriggerSixteenth(Audio *a, long s)
         return;
     }
 
-    long step = (s - COUNT_IN_BEATS * 4) % (CHORD_COUNT * 16);
-    int bar = (int)(step / 16);     /* which chord */
+    int bars = (a->song == SONG_INFINITE) ? INFINITE_SONG_BARS : CHORD_COUNT;
+    long step = (s - COUNT_IN_BEATS * 4) % (bars * 16);
+    int bar = (int)(step / 16);     /* which bar of the loop */
     int pos = (int)(step % 16);     /* 16th note inside the bar */
 
     /* Both songs: the kick lands exactly on every beat (the tap cue). */
@@ -162,27 +178,45 @@ static float SynthSample(Audio *a)
     float kick = sinf(TWO_PI * StepPhase(&a->kick)) * a->kick.env;
     a->kick.env *= a->kick.decay;
 
-    /* Snare: noise plus a short tone. */
     float noise = NextNoise(&a->noiseState);
-    float snare = (noise * 0.7f + sinf(TWO_PI * StepPhase(&a->snare)) * 0.3f) * a->snare.env;
-    a->snare.env *= a->snare.decay;
-
-    /* Hi-hat: very short noise burst. */
-    float hat = noise * a->hat.env;
+    float hat = noise * a->hat.env;     /* hi-hat: a short noise burst */
     a->hat.env *= a->hat.decay;
 
-    /* Bass: triangle wave. */
-    float p = StepPhase(&a->bass);
-    float bass = (4.0f * fabsf(p - 0.5f) - 1.0f) * a->bass.env;
-    a->bass.env *= a->bass.decay;
+    float snare, bass, lead, mix;
+    if (a->song == SONG_INFINITE) {
+        /* Clap: pure noise. */
+        snare = noise * a->snare.env;
 
-    /* Lead: pulse wave. The normal song uses a square (50% "duty"), the
-     * Infinite song a thinner, buzzier 25% pulse. */
-    float duty = (a->song == SONG_INFINITE) ? 0.25f : 0.5f;
-    float lead = (StepPhase(&a->lead) < duty ? 1.0f : -1.0f) * a->lead.env;
+        /* Bass: sawtooth wave (buzzier than a triangle). */
+        bass = (2.0f * StepPhase(&a->bass) - 1.0f) * a->bass.env;
+
+        /* Lead: sawtooth with vibrato. The vibrato is a slow sine (the
+         * "LFO", 5.5 times per second) that bends the pitch by +-0.6%. */
+        a->lfoPhase += 5.5f / AUDIO_SAMPLE_RATE;
+        if (a->lfoPhase >= 1.0f) a->lfoPhase -= 1.0f;
+        float vibrato = 1.0f + 0.006f * sinf(TWO_PI * a->lfoPhase);
+        a->lead.phase += a->lead.freq * vibrato / AUDIO_SAMPLE_RATE;
+        if (a->lead.phase >= 1.0f) a->lead.phase -= 1.0f;
+        lead = (2.0f * a->lead.phase - 1.0f) * a->lead.env;
+
+        mix = kick * 0.95f + snare * 0.30f + hat * 0.10f + bass * 0.30f + lead * 0.13f;
+    } else {
+        /* Snare: noise plus a short tone. */
+        snare = (noise * 0.7f + sinf(TWO_PI * StepPhase(&a->snare)) * 0.3f) * a->snare.env;
+
+        /* Bass: triangle wave. */
+        float p = StepPhase(&a->bass);
+        bass = (4.0f * fabsf(p - 0.5f) - 1.0f) * a->bass.env;
+
+        /* Lead: soft square wave (two-level pulse). */
+        lead = (StepPhase(&a->lead) < 0.5f ? 1.0f : -1.0f) * a->lead.env;
+
+        mix = kick * 0.90f + snare * 0.35f + hat * 0.12f + bass * 0.45f + lead * 0.10f;
+    }
+    a->snare.env *= a->snare.decay;
+    a->bass.env *= a->bass.decay;
     a->lead.env *= a->lead.decay;
 
-    float mix = kick * 0.90f + snare * 0.35f + hat * 0.12f + bass * 0.45f + lead * 0.10f;
     mix *= MUSIC_VOLUME;
     if (mix > 1.0f) mix = 1.0f;
     if (mix < -1.0f) mix = -1.0f;
@@ -277,12 +311,12 @@ static Sound BuildSfx(SfxId id)
             used = 0.30f;
             break;
         case SFX_TAP_PERFECT:
-            /* Like a low clave / tom tick: a click of noise and a short
-             * mid tone (around C5) with a little body underneath. */
+            /* Like a low tom hit: a click of noise for the attack, a deep
+             * tone (around D4) and an octave below it for body. */
             AddTone(mix, frames, 0.0f, 0.012f, 0, 0, 0.14f, WAVE_NOISE);
-            AddTone(mix, frames, 0.0f, 0.07f, 560, 500, 0.22f, WAVE_SINE);
-            AddTone(mix, frames, 0.0f, 0.06f, 280, 250, 0.10f, WAVE_SINE);
-            used = 0.07f;
+            AddTone(mix, frames, 0.0f, 0.10f, 300, 250, 0.28f, WAVE_SINE);
+            AddTone(mix, frames, 0.0f, 0.09f, 150, 125, 0.16f, WAVE_SINE);
+            used = 0.10f;
             break;
         case SFX_TAP_GOOD:
             /* Softer and lower, like a wooden knock. */
@@ -346,12 +380,7 @@ void AudioInit(Audio *audio)
     SetAudioStreamBufferSizeDefault(AUDIO_BUFFER_FRAMES);
     audio->stream = LoadAudioStream(AUDIO_SAMPLE_RATE, 16, 1);   /* 16-bit mono */
 
-    audio->kick.decay  = DecayFor(0.12f);
-    audio->kickPitchDecay = DecayFor(0.03f);
-    audio->snare.decay = DecayFor(0.07f);
-    audio->hat.decay   = DecayFor(0.02f);
-    audio->bass.decay  = DecayFor(0.22f);
-    audio->lead.decay  = DecayFor(0.10f);
+    SetSongSound(audio, SONG_NORMAL);
     audio->noiseState  = 22222u;
 
     for (int i = 0; i < SFX_COUNT; i++) {
@@ -378,6 +407,8 @@ void AudioClose(Audio *audio)
 void AudioMusicStart(Audio *audio, SongId song, float bpm)
 {
     audio->song = song;
+    SetSongSound(audio, song);
+    audio->lfoPhase = 0.0f;
     audio->bpm = bpm;
     audio->beatPos = 0.0;
     audio->sixteenth = -1;
