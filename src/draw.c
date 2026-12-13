@@ -7,20 +7,25 @@
 #include "draw.h"
 #include "config.h"
 
+#include "sprites.h"
+
 #include <math.h>
 
 /* ---------- Colors (macros, not global variables) ---------- */
-#define COLOR_GRID_LIGHT  (Color){ 34, 40, 58, 255 }
-#define COLOR_GRID_DARK   (Color){ 28, 33, 48, 255 }
-#define COLOR_SNAKE_HEAD  (Color){ 140, 255, 120, 255 }
-#define COLOR_SNAKE_BODY  (Color){ 70, 200, 90, 255 }
+#define COLOR_PANEL       (Color){ 40, 46, 66, 255 }
+#define COLOR_GRID_LIGHT  (Color){ 33, 39, 56, 255 }
+#define COLOR_GRID_DARK   (Color){ 29, 34, 50, 255 }
+#define COLOR_SNAKE_HEAD  (Color){ 130, 235, 110, 255 }
+#define COLOR_SNAKE_TAIL  (Color){ 40, 140, 80, 255 }
+#define COLOR_SNAKE_LINE  (Color){ 18, 60, 35, 255 }
+#define COLOR_SNAKE_SHADOW (Color){ 14, 16, 24, 255 }
+#define COLOR_TONGUE      (Color){ 235, 60, 90, 255 }
 #define COLOR_FOOD        (Color){ 255, 80, 90, 255 }
 #define COLOR_BOOSTER     (Color){ 255, 200, 60, 255 }
-#define COLOR_OBSTACLE    (Color){ 95, 100, 125, 255 }
-#define COLOR_OBSTACLE_HI (Color){ 135, 140, 165, 255 }
 #define COLOR_LABEL       (Color){ 150, 160, 180, 255 }
 #define COLOR_SPEED       (Color){ 120, 230, 255, 255 }
-#define COLOR_SPEED_BODY  (Color){ 60, 170, 230, 255 }
+#define COLOR_SPEED_TAIL  (Color){ 40, 110, 200, 255 }
+#define COLOR_SPEED_LINE  (Color){ 15, 40, 80, 255 }
 
 void DrawComputeLayout(Game *game)
 {
@@ -51,43 +56,56 @@ Vector2 DrawCellCenter(const Game *game, GridPos cell)
     return (Vector2){ p.x + game->cellSize / 2.0f, p.y + game->cellSize / 2.0f };
 }
 
-/* Checkerboard background plus the static content of each cell.
- * Food pulses with the beat; booster food spins. */
+/* The board: a raised panel, a subtle checkerboard, soft shading along the
+ * edges, then the objects (stones, apples, gems) on top. */
 static void DrawBoard(const Game *game)
 {
     float cs = (float)game->cellSize;
+    float w = cs * game->map.width, h = cs * game->map.height;
+    float ox = game->boardOrigin.x, oy = game->boardOrigin.y;
     float pulse = RhythmPulse(&game->rhythm);
-    float spin = (float)fmod(game->rhythm.beat * 90.0, 360.0);    /* 90 degrees per beat */
+
+    /* Panel under the board, with a drop shadow. */
+    DrawRectangleRounded((Rectangle){ ox - 8, oy - 2, w + 16, h + 18 }, 0.03f, 8, Fade(BLACK, 0.4f));
+    DrawRectangleRounded((Rectangle){ ox - 8, oy - 8, w + 16, h + 16 }, 0.03f, 8, COLOR_PANEL);
 
     for (int y = 0; y < game->map.height; y++) {
         for (int x = 0; x < game->map.width; x++) {
             Vector2 p = CellToScreen(game, (float)x, (float)y);
             Color c = ((x + y) % 2 == 0) ? COLOR_GRID_LIGHT : COLOR_GRID_DARK;
             DrawRectangleV(p, (Vector2){ cs, cs }, c);
+        }
+    }
 
+    /* Darker edges (an "inner shadow") make the board look sunk in. */
+    int edge = (int)(cs * 0.8f);
+    Color dark = Fade(BLACK, 0.35f), clear = Fade(BLACK, 0.0f);
+    DrawRectangleGradientV((int)ox, (int)oy, (int)w, edge, dark, clear);
+    DrawRectangleGradientV((int)ox, (int)(oy + h) - edge, (int)w, edge, clear, dark);
+    DrawRectangleGradientH((int)ox, (int)oy, edge, (int)h, dark, clear);
+    DrawRectangleGradientH((int)(ox + w) - edge, (int)oy, edge, (int)h, clear, dark);
+
+    /* Objects, row by row from top to bottom so lower ones overlap upper ones. */
+    for (int y = 0; y < game->map.height; y++) {
+        for (int x = 0; x < game->map.width; x++) {
+            Vector2 p = CellToScreen(game, (float)x, (float)y);
             Vector2 center = { p.x + cs / 2, p.y + cs / 2 };
             switch (MapGet(&game->map, x, y)) {
                 case CELL_FOOD:
-                    DrawCircleV(center, cs * (0.30f + 0.08f * pulse), Fade(COLOR_FOOD, 0.25f));
-                    DrawCircleV(center, cs * (0.24f + 0.06f * pulse), COLOR_FOOD);
+                    SpriteApple(center, cs, pulse);
                     break;
                 case CELL_BOOSTER_FOOD:
-                    DrawPoly(center, 4, cs * (0.48f + 0.08f * pulse), spin, Fade(COLOR_BOOSTER, 0.3f));
-                    DrawPoly(center, 4, cs * 0.36f, spin, COLOR_BOOSTER);
+                    SpriteGem(center, cs, pulse, game->rhythm.beat);
                     break;
-                case CELL_OBSTACLE: {
-                    Rectangle r = { p.x + 1, p.y + 1, cs - 2, cs - 2 };
-                    DrawRectangleRec(r, COLOR_OBSTACLE);
-                    DrawRectangleLinesEx(r, cs > 16 ? 3.0f : 1.0f, COLOR_OBSTACLE_HI);
+                case CELL_OBSTACLE:
+                    SpriteStone((Rectangle){ p.x, p.y, cs, cs }, x, y);
                     break;
-                }
                 default:
                     break;
             }
         }
     }
 }
-
 /* Smooth movement: how far (0..1) the snake is between its previous
  * cells and its current cells. The snake really moves one whole cell
  * per step; this only animates the slide during the first half of the
@@ -147,9 +165,143 @@ static Vector2 SegmentCenter(const Game *game, int i, float progress)
     return (Vector2){ p.x + game->cellSize / 2.0f, p.y + game->cellSize / 2.0f };
 }
 
-/* Draws the snake as a smooth tube: thick lines between the segment
- * centres, a circle on each joint, and a head with eyes that looks in
- * the moving direction. */
+/* Mixes two colors: t = 0 gives a, t = 1 gives b. */
+static Color MixColor(Color a, Color b, float t)
+{
+    return (Color){ (unsigned char)(a.r + (b.r - a.r) * t), (unsigned char)(a.g + (b.g - a.g) * t),
+                    (unsigned char)(a.b + (b.b - a.b) * t), 255 };
+}
+
+/* Body thickness at segment i: thick behind the head, thin at the tail. */
+static float BodyThickness(const Game *game, int i)
+{
+    int last = game->snake.length - 1;
+    float t = (last > 0) ? (float)i / (float)last : 0.0f;
+    return game->cellSize * (0.78f - 0.34f * t);
+}
+
+/* Body color at segment i: bright near the head, darker towards the tail. */
+static Color BodyColor(const Game *game, int i, bool speed)
+{
+    int last = game->snake.length - 1;
+    float t = (last > 0) ? (float)i / (float)last : 0.0f;
+    Color head = speed ? COLOR_SPEED : COLOR_SNAKE_HEAD;
+    Color tail = speed ? COLOR_SPEED_TAIL : COLOR_SNAKE_TAIL;
+    return MixColor(head, tail, t);
+}
+
+/* A piece of tube from a (width wa) to b (width wb): a trapezoid made of
+ * two triangles, with round ends. Different widths at both ends make the
+ * body taper smoothly instead of in steps. */
+static void DrawTaper(Vector2 a, Vector2 b, float wa, float wb, Color color)
+{
+    float dx = b.x - a.x, dy = b.y - a.y;
+    float len = sqrtf(dx * dx + dy * dy);
+    if (len > 0.001f) {
+        Vector2 n = { -dy / len, dx / len };        /* unit vector across the tube */
+        Vector2 a1 = { a.x + n.x * wa / 2, a.y + n.y * wa / 2 };
+        Vector2 a2 = { a.x - n.x * wa / 2, a.y - n.y * wa / 2 };
+        Vector2 b1 = { b.x + n.x * wb / 2, b.y + n.y * wb / 2 };
+        Vector2 b2 = { b.x - n.x * wb / 2, b.y - n.y * wb / 2 };
+        SpriteTriangle(a1, a2, b1, color);
+        SpriteTriangle(a2, b2, b1, color);
+    }
+    DrawCircleV(a, wa / 2, color);
+    DrawCircleV(b, wb / 2, color);
+}
+
+/* One layer of the body: a tapered tube piece between every two
+ * neighbouring segment centres, so the body is one smooth tube.
+ * Called several times with different offsets / widths / colors. */
+static void DrawBodyLayer(const Game *game, float progress, Vector2 offset,
+                          float extraWidth, float widthScale, int colorMode, bool speed)
+{
+    for (int i = game->snake.length - 1; i >= 1; i--) {
+        Vector2 a = SegmentCenter(game, i, progress);
+        Vector2 b = SegmentCenter(game, i - 1, progress);
+        a.x += offset.x; a.y += offset.y;
+        b.x += offset.x; b.y += offset.y;
+        float wa = BodyThickness(game, i) * widthScale + extraWidth;
+        float wb = BodyThickness(game, i - 1) * widthScale + extraWidth;
+        Color c = COLOR_SNAKE_SHADOW;                           /* colorMode 0 */
+        if (colorMode == 1) c = speed ? COLOR_SPEED_LINE : COLOR_SNAKE_LINE;
+        if (colorMode == 2) c = BodyColor(game, i, speed);
+        if (colorMode == 3) c = MixColor(BodyColor(game, i, speed), WHITE, 0.3f);
+        DrawTaper(a, b, wa, wb, c);
+    }
+}
+
+static void DrawSnakeHead(const Game *game, Vector2 head, bool speed)
+{
+    const Snake *s = &game->snake;
+    float cs = (float)game->cellSize;
+    float pulse = RhythmPulse(&game->rhythm);
+    float r = cs * (0.42f + 0.05f * pulse);       /* swells a little on the beat */
+
+    Vector2 fwd = { 0, 0 };
+    switch (s->dir) {
+        case DIR_UP:    fwd = (Vector2){ 0, -1 }; break;
+        case DIR_DOWN:  fwd = (Vector2){ 0, 1 };  break;
+        case DIR_LEFT:  fwd = (Vector2){ -1, 0 }; break;
+        case DIR_RIGHT: fwd = (Vector2){ 1, 0 };  break;
+    }
+    Vector2 side = { -fwd.y, fwd.x };
+    Vector2 snout = { head.x + fwd.x * cs * 0.14f, head.y + fwd.y * cs * 0.14f };
+
+    /* Tongue: flicks out on every second beat, under the head. */
+    double beatPart = game->rhythm.beat - floor(game->rhythm.beat);
+    if (game->rhythm.beat > 0 && (long)floor(game->rhythm.beat) % 2 == 0 && beatPart < 0.3) {
+        Vector2 t0 = { head.x + fwd.x * r, head.y + fwd.y * r };
+        Vector2 t1 = { t0.x + fwd.x * cs * 0.25f, t0.y + fwd.y * cs * 0.25f };
+        float tw = fmaxf(1.5f, cs * 0.05f);
+        DrawLineEx(t0, t1, tw, COLOR_TONGUE);
+        for (int k = -1; k <= 1; k += 2) {
+            Vector2 fork = { t1.x + (fwd.x + side.x * k) * cs * 0.08f,
+                             t1.y + (fwd.y + side.y * k) * cs * 0.08f };
+            DrawLineEx(t1, fork, tw, COLOR_TONGUE);
+        }
+    }
+
+    /* Shadow, outline, then the head itself (round back + narrower snout). */
+    DrawCircleV((Vector2){ head.x + cs * 0.08f, head.y + cs * 0.12f }, r, COLOR_SNAKE_SHADOW);
+    Color line = speed ? COLOR_SPEED_LINE : COLOR_SNAKE_LINE;
+    DrawCircleV(head, r + cs * 0.04f, line);
+    DrawCircleV(snout, r * 0.82f + cs * 0.04f, line);
+    Color color = speed ? COLOR_SPEED : COLOR_SNAKE_HEAD;
+    DrawCircleV(head, r, color);
+    DrawCircleV(snout, r * 0.82f, color);
+    /* Light from the top-left: a soft highlight. */
+    DrawCircleGradient((Vector2){ head.x - r * 0.3f, head.y - r * 0.3f }, r * 0.7f,
+                       Fade(WHITE, 0.45f), Fade(WHITE, 0.0f));
+
+    /* Nostrils */
+    for (int k = -1; k <= 1; k += 2) {
+        Vector2 n = { snout.x + fwd.x * r * 0.55f + side.x * cs * 0.07f * k,
+                      snout.y + fwd.y * r * 0.55f + side.y * cs * 0.07f * k };
+        DrawCircleV(n, fmaxf(1.0f, cs * 0.025f), line);
+    }
+
+    /* Eyes, with a glint. They blink for a moment every few seconds. */
+    bool blink = fmod(GetTime(), 3.7) < 0.12;
+    for (int k = -1; k <= 1; k += 2) {
+        Vector2 eye = { head.x + fwd.x * cs * 0.06f + side.x * cs * 0.2f * k,
+                        head.y + fwd.y * cs * 0.06f + side.y * cs * 0.2f * k };
+        if (blink) {
+            DrawLineEx((Vector2){ eye.x - side.x * cs * 0.1f, eye.y - side.y * cs * 0.1f },
+                       (Vector2){ eye.x + side.x * cs * 0.1f, eye.y + side.y * cs * 0.1f },
+                       fmaxf(1.5f, cs * 0.04f), line);
+            continue;
+        }
+        DrawCircleV(eye, cs * 0.12f, RAYWHITE);
+        Vector2 pupil = { eye.x + fwd.x * cs * 0.04f, eye.y + fwd.y * cs * 0.04f };
+        DrawCircleV(pupil, cs * 0.07f, (Color){ 20, 20, 30, 255 });
+        DrawCircleV((Vector2){ pupil.x - cs * 0.025f, pupil.y - cs * 0.025f },
+                    fmaxf(1.0f, cs * 0.025f), WHITE);
+    }
+}
+
+/* Draws the snake: shadow, dark outline, colored body, a lighter stripe
+ * along the back (light from the top-left), a diamond pattern, and the head. */
 static void DrawSnake(const Game *game)
 {
     /* Blink while frozen after using an extra life. */
@@ -162,43 +314,28 @@ static void DrawSnake(const Game *game)
     float cs = (float)game->cellSize;
     float progress = StepProgress(game);
     bool speed = BoosterSpeedActive(&game->boosters, game->rhythm.beat);
-    Color headColor = speed ? COLOR_SPEED : COLOR_SNAKE_HEAD;
-    Color bodyColor = speed ? COLOR_SPEED_BODY : COLOR_SNAKE_BODY;
-    float thickness = cs * 0.72f;
-
-    /* Body, tail first so the head ends up on top. Segments get slightly
-     * darker towards the tail. */
-    for (int i = s->length - 1; i >= 1; i--) {
-        Vector2 a = SegmentCenter(game, i, progress);
-        Vector2 b = SegmentCenter(game, i - 1, progress);
-        float shade = 1.0f - 0.45f * (float)i / (float)s->length;
-        Color c = ColorBrightness(bodyColor, shade - 1.0f);
-        DrawLineEx(a, b, thickness, c);
-        DrawCircleV(a, thickness / 2.0f, c);
-    }
-
-    /* Head: grows a little on every beat. */
     Vector2 head = SegmentCenter(game, 0, progress);
-    float size = cs * (0.86f + 0.14f * RhythmPulse(&game->rhythm));
-    Rectangle hr = { head.x - size / 2, head.y - size / 2, size, size };
-    DrawRectangleRounded(hr, 0.45f, 6, headColor);
 
-    /* Eyes, placed towards the moving direction. */
-    Vector2 fwd = { 0, 0 };
-    switch (s->dir) {
-        case DIR_UP:    fwd = (Vector2){ 0, -1 }; break;
-        case DIR_DOWN:  fwd = (Vector2){ 0, 1 };  break;
-        case DIR_LEFT:  fwd = (Vector2){ -1, 0 }; break;
-        case DIR_RIGHT: fwd = (Vector2){ 1, 0 };  break;
+    if (speed) {        /* a glow around the head while the Speed Booster runs */
+        BeginBlendMode(BLEND_ADDITIVE);
+        DrawCircleGradient(head, cs * 1.2f, Fade(COLOR_SPEED, 0.35f), Fade(COLOR_SPEED, 0.0f));
+        EndBlendMode();
     }
-    Vector2 side = { -fwd.y, fwd.x };
-    for (int e = -1; e <= 1; e += 2) {
-        Vector2 eye = { head.x + fwd.x * cs * 0.18f + side.x * cs * 0.2f * e,
-                        head.y + fwd.y * cs * 0.18f + side.y * cs * 0.2f * e };
-        DrawCircleV(eye, cs * 0.11f, RAYWHITE);
-        DrawCircleV((Vector2){ eye.x + fwd.x * cs * 0.04f, eye.y + fwd.y * cs * 0.04f },
-                    cs * 0.055f, BLACK);
+
+    Vector2 none = { 0, 0 };
+    DrawBodyLayer(game, progress, (Vector2){ cs * 0.08f, cs * 0.12f }, 0, 1.0f, 0, speed); /* shadow */
+    DrawBodyLayer(game, progress, none, cs * 0.08f, 1.0f, 1, speed);                       /* outline */
+    DrawBodyLayer(game, progress, none, 0, 1.0f, 2, speed);                                /* body */
+    DrawBodyLayer(game, progress, (Vector2){ -cs * 0.07f, -cs * 0.07f }, 0, 0.32f, 3, speed); /* shine */
+
+    /* Diamond pattern on every second segment (not on the thin tail tip). */
+    for (int i = 2; i < s->length - 1; i += 2) {
+        Vector2 p = SegmentCenter(game, i, progress);
+        Color c = MixColor(BodyColor(game, i, speed), COLOR_SNAKE_LINE, 0.45f);
+        DrawPoly(p, 4, BodyThickness(game, i) * 0.2f, 0.0f, c);
     }
+
+    DrawSnakeHead(game, head, speed);
 }
 /* Red marker on what the snake hit: the edge between the head and the
  * crash cell, plus a cross on the cell if it is inside the map. Shown
