@@ -95,6 +95,16 @@ static void DrawButton(const Game *game, Rectangle r, const char *text, float si
                size, highlighted ? RAYWHITE : COLOR_DIM_TEXT);
 }
 
+/* Draws `text` at `size`, or smaller if needed so it is never wider than
+ * `maxWidth` (long lines shrink instead of leaving their panel). */
+static void DrawFittedText(const Game *game, const char *text, float x, float y,
+                           float size, float maxWidth, Color color)
+{
+    float w = UiMeasureText(&game->text, text, size);
+    if (w > maxWidth) size *= maxWidth / w;
+    UiDrawText(&game->text, text, x, y, size, color);
+}
+
 /* Shows the pointing-hand cursor while the mouse is over a button. */
 static void UpdateCursor(bool overButton)
 {
@@ -366,24 +376,28 @@ static void DrawModeDescription(const Game *game, GameMode mode)
     DrawRectangleRounded(panel, 0.12f, 8, COLOR_PANEL);
     DrawRectangleRoundedLinesEx(panel, 0.12f, 8, 1.5f, Fade(accent, 0.6f));
 
-    const char *lines[3];
+    /* Up to 4 lines; NULL = unused. */
+    const char *lines[4] = { NULL, NULL, NULL, NULL };
     if (mode == MODE_INFINITE) {
-        lines[0] = "Catchy pop song, beat easy to hear";
-        lines[1] = TextFormat("+%.0f BPM every level, no limit", BPM_PER_LEVEL);
+        lines[0] = "Relaxing, but longer";
+        lines[1] = "Normal speed";
         lines[2] = "Endless: no last level";
     } else if (mode == MODE_HARDCORE) {
-        lines[0] = "Boss-battle music";
-        lines[1] = TextFormat("+%.0f BPM every level!", HARDCORE_BPM_PER_LEVEL);
-        lines[2] = "Endless, for rhythm experts";
+        lines[0] = "For experts";
+        lines[1] = "Much faster and more exciting,";
+        lines[2] = TextFormat("with more points (score x%d)", HARDCORE_SCORE_MULTIPLIER);
+        lines[3] = "Endless: the speed gets out of control!";
     } else {
-        lines[0] = "Relaxing, laid-back music";
-        lines[1] = TextFormat("+%.0f BPM per level (max %.0f)", BPM_PER_LEVEL, MAX_BPM);
-        lines[2] = "Clear every level to WIN";
+        lines[0] = "Easy and relaxing";
+        lines[1] = "Normal speed";
+        lines[2] = TextFormat("Clear %d levels to WIN", LEVELS_TO_WIN);
     }
-    float x = panel.x + 16, y = panel.y + 10;
+    float x = panel.x + 14, y = panel.y + 8;
+    float maxWidth = panel.width - 28;
     UiDrawText(&game->text, ModeButtonText(mode), x, y, 21, accent);
-    for (int i = 0; i < 3; i++) {
-        UiDrawText(&game->text, lines[i], x, y + 32 + i * 25, 17, i == 1 ? RAYWHITE : COLOR_DIM_TEXT);
+    for (int i = 0; i < 4 && lines[i] != NULL; i++) {
+        DrawFittedText(game, lines[i], x, y + 32 + i * 21, 17, maxWidth,
+                       i == 0 ? RAYWHITE : COLOR_DIM_TEXT);
     }
 }
 

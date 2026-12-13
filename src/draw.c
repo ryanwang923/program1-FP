@@ -704,6 +704,43 @@ static void DrawCountIn(const Game *game)
                        Fade(RAYWHITE, 0.6f));
 }
 
+/* Hard Core only: a boss-fight style greeting during the count-in.
+ * A dark band with red edges opens up, "Good luck, Challenger!" zooms in
+ * from big to normal size, jolts on every beat, and fades out right after
+ * GO!. Everything is computed from the beat, so it is in time with the
+ * music. */
+static void DrawChallengerIntro(const Game *game)
+{
+    double beat = game->rhythm.beat;
+    if (game->mode != MODE_HARDCORE || game->level != 1 ||
+        beat < 0.0 || beat >= COUNT_IN_BEATS + 0.75) {
+        return;
+    }
+    float t = (float)beat;
+    float appear = fminf(1.0f, t / 0.5f);                    /* first half beat */
+    appear = appear * appear * (3.0f - 2.0f * appear);       /* smoothstep */
+    float fade = (t > COUNT_IN_BEATS) ? 1.0f - (t - COUNT_IN_BEATS) / 0.75f : 1.0f;
+    float alpha = appear * fade;
+    float pulse = RhythmPulse(&game->rhythm);
+
+    /* The band. */
+    float y = SCREEN_HEIGHT / 2.0f + 110.0f;
+    float bandH = 70.0f * appear;
+    DrawRectangleRec((Rectangle){ 0, y - bandH / 2, SCREEN_WIDTH, bandH }, Fade(BLACK, 0.6f * alpha));
+    Color edge = Fade(COLOR_FOOD, alpha * (0.6f + 0.4f * pulse));
+    DrawRectangleRec((Rectangle){ 0, y - bandH / 2, SCREEN_WIDTH, 3 }, edge);
+    DrawRectangleRec((Rectangle){ 0, y + bandH / 2 - 3, SCREEN_WIDTH, 3 }, edge);
+
+    /* The text: zooms in, then jolts sideways a little on every beat. */
+    const char *text = "Good luck, Challenger!";
+    float size = 46.0f * (1.0f + 0.9f * (1.0f - appear)) + 6.0f * pulse;
+    float w = UiMeasureText(&game->text, text, size);
+    float jolt = 5.0f * pulse * sinf(t * 37.0f);
+    float x = (SCREEN_WIDTH - w) / 2.0f + jolt;
+    UiDrawText(&game->text, text, x + 3, y - size / 2 + 3, size, Fade(BLACK, 0.7f * alpha)); /* shadow */
+    UiDrawText(&game->text, text, x, y - size / 2, size, Fade(COLOR_FOOD, alpha));
+}
+
 void DrawPlayfield(const Game *game)
 {
     /* The board, snake and particles are drawn through a 2D camera whose
@@ -736,5 +773,6 @@ void DrawPlayfield(const Game *game)
     if (game->screen == SCREEN_PLAYING) {
         DrawBanners(game);
         DrawCountIn(game);
+        DrawChallengerIntro(game);
     }
 }

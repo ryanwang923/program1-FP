@@ -104,6 +104,14 @@ void GameplayQuitRound(Game *game)
     AudioMusicStop(&game->audio);
 }
 
+/* Adds `points` to the score. Hard Core is harder, so every point
+ * counts HARDCORE_SCORE_MULTIPLIER times. */
+static void AddScore(Game *game, int points)
+{
+    if (game->mode == MODE_HARDCORE) points *= HARDCORE_SCORE_MULTIPLIER;
+    game->score += points;
+}
+
 /* Judges the timing of a W/A/S/D press and adds the bonus score.
  * Any WASD press counts as a "tap", even one in the direction the snake
  * is already going, so the player can keep a combo on long straights. */
@@ -116,10 +124,10 @@ static void JudgeTap(Game *game)
     int multiplier = RhythmMultiplier(&game->rhythm);
     /* A short percussion "tick" confirms a good tap (no particles). */
     if (j == JUDGE_PERFECT) {
-        game->score += SCORE_PERFECT * multiplier;
+        AddScore(game, SCORE_PERFECT * multiplier);
         AudioPlaySfx(&game->audio, SFX_TAP_PERFECT);
     } else if (j == JUDGE_GOOD) {
-        game->score += SCORE_GOOD * multiplier;
+        AddScore(game, SCORE_GOOD * multiplier);
         AudioPlaySfx(&game->audio, SFX_TAP_GOOD);
     }
     game->lastJudgement = j;
@@ -205,7 +213,7 @@ static void EatFood(Game *game, GridPos cell)
     MapSet(&game->map, cell.x, cell.y, CELL_EMPTY);
     game->foodEaten++;
     game->eatBeat = game->rhythm.beat;     /* starts the bite animation */
-    game->score += SCORE_FOOD * RhythmMultiplier(&game->rhythm);
+    AddScore(game, SCORE_FOOD * RhythmMultiplier(&game->rhythm));
     AudioPlaySfx(&game->audio, isBooster ? SFX_BOOSTER : SFX_EAT);
     Vector2 where = DrawCellCenter(game, cell);
     EffectsBurst(&game->fx, where, isBooster ? GOLD : RED, isBooster ? 40 : 18, isBooster ? 320.0f : 200.0f);
