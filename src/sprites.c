@@ -37,13 +37,11 @@
 #define BASALT_DARK   (Color){ 70, 58, 62, 255 }
 #define BASALT_MID    (Color){ 104, 88, 92, 255 }
 #define BASALT_LIGHT  (Color){ 140, 122, 124, 255 }
-#define LIZARD_SKIN   (Color){ 232, 210, 150, 255 }
-#define LIZARD_SPOT   (Color){ 200, 172, 112, 255 }
-#define LIZARD_FRILL  (Color){ 214, 186, 120, 255 }
-#define LIZARD_LINE   (Color){ 96, 72, 44, 255 }
-#define LIZARD_MOUTH  (Color){ 240, 128, 158, 255 }
-#define LIZARD_THROAT (Color){ 196, 74, 108, 255 }
-#define LIZARD_BLUSH  (Color){ 255, 150, 150, 255 }
+#define LIZARD_SKIN   (Color){ 248, 168, 66, 255 }    /* orange face */
+#define LIZARD_FRILL  (Color){ 226, 124, 44, 255 }    /* darker orange beard */
+#define LIZARD_LINE   (Color){ 150, 72, 28, 255 }     /* soft brown outline */
+#define LIZARD_MOUTH  (Color){ 255, 204, 150, 255 }   /* inside of the mouth */
+#define LIZARD_THROAT (Color){ 244, 132, 92, 255 }    /* deeper inside */
 #define LAVA_ORANGE   (Color){ 255, 120, 30, 255 }
 #define LAVA_YELLOW   (Color){ 255, 220, 90, 255 }
 
@@ -332,72 +330,39 @@ static void HeadEllipse(Vector2 p, Vector2 fwd, float along, float across, Color
 void SpriteLizardHead(Vector2 c, Vector2 fwd, float size, float mouthOpen, bool blink)
 {
     float s = size;
-    float line = fmaxf(1.5f, s * 0.045f);
+    float line = fmaxf(1.5f, s * 0.04f);
 
-    /* Beard frill: a fan of spikes around the back half of the head.
-     * Angle 180 degrees = straight backwards. */
-    for (int i = 0; i < 9; i++) {
-        float a = (100.0f + 20.0f * (float)i) * DEG2RAD;
-        float da = 9.0f * DEG2RAD;
-        Vector2 tip   = HeadPoint(c, fwd, s, cosf(a) * 0.66f, sinf(a) * 0.66f);
-        Vector2 left  = HeadPoint(c, fwd, s, cosf(a - da) * 0.38f, sinf(a - da) * 0.38f);
-        Vector2 right = HeadPoint(c, fwd, s, cosf(a + da) * 0.38f, sinf(a + da) * 0.38f);
+    /* Beard frill: a ring of short spikes all around the head, drawn
+     * first so the face covers their inner ends. */
+    for (int i = 0; i < 12; i++) {
+        float a = (30.0f * (float)i + 15.0f) * DEG2RAD;
+        float da = 13.0f * DEG2RAD;
+        Vector2 tip   = HeadPoint(c, fwd, s, cosf(a) * 0.62f, sinf(a) * 0.62f);
+        Vector2 left  = HeadPoint(c, fwd, s, cosf(a - da) * 0.4f, sinf(a - da) * 0.4f);
+        Vector2 right = HeadPoint(c, fwd, s, cosf(a + da) * 0.4f, sinf(a + da) * 0.4f);
         SpriteTriangle(left, tip, right, LIZARD_FRILL);
-        DrawLineEx(left, tip, line * 0.8f, LIZARD_LINE);
-        DrawLineEx(tip, right, line * 0.8f, LIZARD_LINE);
     }
 
-    /* Head = round back part + wide snout. Outline circles first, skin on
-     * top, so the dark line only shows around the outside. */
-    Vector2 back = HeadPoint(c, fwd, s, -0.02f, 0.0f);
-    Vector2 snout = HeadPoint(c, fwd, s, 0.2f, 0.0f);
-    DrawCircleV(back, s * 0.43f + line, LIZARD_LINE);
-    HeadEllipse(snout, fwd, s * 0.3f + line, s * 0.36f + line, LIZARD_LINE);
-    DrawCircleV(back, s * 0.43f, LIZARD_SKIN);
-    HeadEllipse(snout, fwd, s * 0.3f, s * 0.36f, LIZARD_SKIN);
+    /* Face: one round shape with a thin outline. */
+    DrawCircleV(c, s * 0.44f + line, LIZARD_LINE);
+    DrawCircleV(c, s * 0.44f, LIZARD_SKIN);
 
-    /* Little spikes over the eyes and darker spots on the back of the head. */
+    /* Big mouth at the front, wider the more it is open. */
+    Vector2 m = HeadPoint(c, fwd, s, 0.17f, 0.0f);
+    float along = s * (0.08f + 0.12f * mouthOpen), across = s * 0.3f;
+    HeadEllipse(m, fwd, along + line, across + line, LIZARD_LINE);
+    HeadEllipse(m, fwd, along, across, LIZARD_MOUTH);
+    HeadEllipse(HeadPoint(c, fwd, s, 0.17f + 0.04f * mouthOpen, 0.0f), fwd,
+                along * 0.45f, across * 0.5f, LIZARD_THROAT);
+
+    /* Two small dot eyes (short lines when blinking). */
     for (int k = -1; k <= 1; k += 2) {
-        Vector2 b1 = HeadPoint(c, fwd, s, -0.12f, 0.36f * k);
-        Vector2 b2 = HeadPoint(c, fwd, s, 0.04f, 0.4f * k);
-        Vector2 tip = HeadPoint(c, fwd, s, -0.1f, 0.55f * k);
-        SpriteTriangle(b1, tip, b2, LIZARD_SKIN);
-        DrawLineEx(b1, tip, line * 0.8f, LIZARD_LINE);
-        DrawLineEx(tip, b2, line * 0.8f, LIZARD_LINE);
-        DrawCircleV(HeadPoint(c, fwd, s, -0.22f, 0.13f * k), s * 0.05f, LIZARD_SPOT);
-    }
-    DrawCircleV(HeadPoint(c, fwd, s, -0.28f, 0.0f), s * 0.06f, LIZARD_SPOT);
-
-    /* Mouth at the front of the snout: a wide pink oval when open,
-     * otherwise a smiling line. */
-    if (mouthOpen > 0.08f) {
-        Vector2 m = HeadPoint(c, fwd, s, 0.3f, 0.0f);
-        float along = s * (0.05f + 0.12f * mouthOpen), across = s * 0.27f;
-        HeadEllipse(m, fwd, along + line, across + line, LIZARD_LINE);
-        HeadEllipse(m, fwd, along, across, LIZARD_MOUTH);
-        HeadEllipse(HeadPoint(c, fwd, s, 0.3f + 0.03f * mouthOpen, 0.0f), fwd,
-                    along * 0.5f, across * 0.55f, LIZARD_THROAT);
-    } else {
-        Vector2 l = HeadPoint(c, fwd, s, 0.3f, -0.24f), m = HeadPoint(c, fwd, s, 0.4f, 0.0f);
-        Vector2 r = HeadPoint(c, fwd, s, 0.3f, 0.24f);
-        DrawLineEx(l, m, line, LIZARD_LINE);
-        DrawLineEx(m, r, line, LIZARD_LINE);
-    }
-
-    /* Rosy cheeks */
-    for (int k = -1; k <= 1; k += 2) {
-        DrawCircleV(HeadPoint(c, fwd, s, 0.16f, 0.3f * k), s * 0.06f, Fade(LIZARD_BLUSH, 0.6f));
-    }
-
-    /* Small dark eyes with a glint (a short line when blinking). */
-    for (int k = -1; k <= 1; k += 2) {
-        Vector2 eye = HeadPoint(c, fwd, s, 0.04f, 0.22f * k);
+        Vector2 eye = HeadPoint(c, fwd, s, -0.12f, 0.24f * k);
         if (blink) {
-            DrawLineEx(HeadPoint(c, fwd, s, 0.04f, 0.16f * k), HeadPoint(c, fwd, s, 0.04f, 0.28f * k),
+            DrawLineEx(HeadPoint(c, fwd, s, -0.12f, 0.19f * k), HeadPoint(c, fwd, s, -0.12f, 0.29f * k),
                        line, LIZARD_LINE);
-            continue;
+        } else {
+            DrawCircleV(eye, s * 0.055f, LIZARD_LINE);
         }
-        DrawCircleV(eye, s * 0.07f, LIZARD_LINE);
-        DrawCircleV((Vector2){ eye.x - s * 0.02f, eye.y - s * 0.025f }, fmaxf(1.0f, s * 0.025f), WHITE);
     }
 }
