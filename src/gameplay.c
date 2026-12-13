@@ -52,8 +52,8 @@ bool GameplayStartRound(Game *game)
     BoostersReset(&game->boosters);
 
     /* Obstacles first, then food, so food never lands on an obstacle. */
-    int cells = game->map.width * game->map.height;
-    SpawnObstacles(&game->map, &game->snake, cells * OBSTACLE_PERCENT / 100);
+    game->levelUpBeat = 0.0;      /* level 1 "starts" at beat 0 (obstacles pop in) */
+    SpawnObstacles(&game->map, &game->snake, SpawnObstacleCount(&game->map, 1));
     SpawnFood(&game->map, &game->snake);
 
     /* Music starts with a count-in bar; the snake waits for it. */
@@ -169,8 +169,10 @@ static CrashCause CheckCollision(const Game *game, GridPos next)
     return CRASH_NONE;
 }
 
-/* Every FOOD_PER_LEVEL food a level is cleared: faster music (= faster
- * snake) and a few more obstacles. The snake keeps its length. */
+/* Every FOOD_PER_LEVEL food a level is cleared. The next level has
+ * faster music (= faster snake), a new theme (board color and obstacle
+ * type, see theme.h) and new obstacles at new random positions - more
+ * than before. The snake keeps its length. */
 static void LevelUp(Game *game)
 {
     game->level++;
@@ -178,7 +180,8 @@ static void LevelUp(Game *game)
     if (bpm > MAX_BPM) bpm = MAX_BPM;
     game->rhythm.bpm = bpm;
     AudioMusicSetBpm(&game->audio, bpm);
-    SpawnObstacles(&game->map, &game->snake, LEVEL_UP_OBSTACLES);
+    MapClearObstacles(&game->map);
+    SpawnObstacles(&game->map, &game->snake, SpawnObstacleCount(&game->map, game->level));
     game->levelUpBeat = game->rhythm.beat;
     EffectsShake(&game->fx, SHAKE_LEVEL_UP);
     AudioPlaySfx(&game->audio, SFX_LEVEL_UP);

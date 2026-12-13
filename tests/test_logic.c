@@ -211,6 +211,41 @@ static void TestBoosters(int *failures)
     SnakeDestroy(&s);
 }
 
+static int CountObstacles(const Map *m)
+{
+    int n = 0;
+    for (int y = 0; y < m->height; y++)
+        for (int x = 0; x < m->width; x++)
+            if (MapGet(m, x, y) == CELL_OBSTACLE) n++;
+    return n;
+}
+
+static void TestLevelObstacles(int *failures)
+{
+    printf("Every level: new obstacles, more of them, food kept\n");
+    Map m = { 0 };
+    Snake s = { 0 };
+    MapCreate(&m, 20, 15);
+    SnakeCreate(&s, 300, (GridPos){ 10, 7 }, 3, DIR_RIGHT);
+    CHECK(failures, SpawnObstacleCount(&m, 1) == 12 && SpawnObstacleCount(&m, 2) == 18);
+
+    Map tiny = { 0 };
+    MapCreate(&tiny, 5, 5);
+    CHECK(failures, SpawnObstacleCount(&tiny, 1) == 1 && SpawnObstacleCount(&tiny, 3) == 3);
+    MapDestroy(&tiny);
+
+    SpawnObstacles(&m, &s, SpawnObstacleCount(&m, 1));
+    MapSet(&m, 0, 0, CELL_FOOD);
+    int level1 = CountObstacles(&m);
+    MapClearObstacles(&m);
+    CHECK(failures, CountObstacles(&m) == 0 && MapGet(&m, 0, 0) == CELL_FOOD);
+    SpawnObstacles(&m, &s, SpawnObstacleCount(&m, 2));
+    CHECK(failures, CountObstacles(&m) > level1);
+    CHECK(failures, MapIsConnected(&m));
+    SnakeDestroy(&s);
+    MapDestroy(&m);
+}
+
 int main(void)
 {
     int failures = 0;
@@ -224,6 +259,7 @@ int main(void)
     TestObstaclePlacement(&failures);
     TestJudgement(&failures);
     TestBoosters(&failures);
+    TestLevelObstacles(&failures);
 
     printf("\n%s (%d failure%s)\n", failures == 0 ? "ALL TESTS PASSED" : "TESTS FAILED",
            failures, failures == 1 ? "" : "s");

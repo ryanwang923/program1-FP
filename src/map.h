@@ -46,6 +46,9 @@ void MapSet(Map *map, int x, int y, CellType type);
 /* Sets every cell back to CELL_EMPTY. */
 void MapClear(Map *map);
 
+/* Removes every obstacle (food stays). Used when a new level starts. */
+void MapClearObstacles(Map *map);
+
 /* True if every non-obstacle cell can be reached from every other one
  * (moving up / down / left / right). Used to make sure obstacles never
  * cut the map into separate areas, which could trap food out of reach.

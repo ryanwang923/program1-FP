@@ -69,6 +69,17 @@ bool SpawnFood(Map *map, const Snake *snake)
     return true;
 }
 
+int SpawnObstacleCount(const Map *map, int level)
+{
+    int cells = map->width * map->height;
+    int first = cells * OBSTACLE_PERCENT / 100;
+    int extra = cells * OBSTACLE_GROWTH_PERCENT / 100;
+    if (extra < 1) {
+        extra = 1;                  /* even tiny maps get one more per level */
+    }
+    return first + extra * (level - 1);
+}
+
 int SpawnObstacles(Map *map, const Snake *snake, int count)
 {
     GridPos head = SnakeSegment(snake, 0);

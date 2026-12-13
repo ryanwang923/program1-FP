@@ -81,7 +81,6 @@
 #define FOOD_PER_LEVEL      3       /* food needed to clear a level */
 #define BPM_PER_LEVEL       10.0f   /* each level makes the music this much faster */
 #define MAX_BPM             150.0f  /* tempo never goes above this */
-#define LEVEL_UP_OBSTACLES  2       /* obstacles added at each level-up */
 
 /* ---------- Win condition ---------- */
 /* The player wins after clearing LEVELS_TO_WIN levels (FOOD_PER_LEVEL food
@@ -113,7 +112,10 @@
 #define SHAKE_CRASH     16.0f
 
 /* ---------- Obstacles ---------- */
-#define OBSTACLE_PERCENT        4 /* % of map cells that start as obstacles (5 x 5 -> 1) */
+/* Every level has new obstacles at new random positions, and more of them:
+ * level n has OBSTACLE_PERCENT + OBSTACLE_GROWTH_PERCENT * (n - 1) % of the cells. */
+#define OBSTACLE_PERCENT        4 /* % of map cells that are obstacles on level 1 (5 x 5 -> 1) */
+#define OBSTACLE_GROWTH_PERCENT 2 /* % of map cells added on every new level (at least 1) */
 #define OBSTACLE_SAFE_DISTANCE  3 /* no obstacle this close (in cells) to the snake's head */
 
 #endif /* CONFIG_H */
