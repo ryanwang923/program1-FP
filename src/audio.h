@@ -52,7 +52,7 @@ typedef enum {
 /* Which song the synthesizer plays. Both keep the kick on every beat. */
 typedef enum {
     SONG_NORMAL = 0,    /* A minor arpeggio groove: normal game */
-    SONG_INFINITE       /* E minor dance track with a melody: Infinite Version */
+    SONG_INFINITE       /* B minor 3-3-2 marimba groove: Infinite Version */
 } SongId;
 
 typedef struct {
@@ -70,12 +70,12 @@ typedef struct {
     Voice kick, snare, hat, bass, lead;
     float kickPitch;        /* extra pitch at the start of a kick ("thump") */
     float kickPitchDecay;
-    float lfoPhase;         /* vibrato oscillator of the Infinite song's lead, 0..1 */
     unsigned int noiseState;/* state of the noise generator (for drums) */
 
     double stallTimer;      /* seconds the music has not advanced while playing */
 
-    Sound sfx[SFX_COUNT];   /* sound effects */
+    Sound sfx[SFX_COUNT];   /* sound effects (normal game) */
+    Sound sfxInfinite[SFX_COUNT];   /* marimba versions for the Infinite song */
     bool sfxLoaded;
 } Audio;
 

@@ -6,9 +6,11 @@
  *   SONG_NORMAL   4-bar loop, A minor, Am - F - C - G: snare on beats 2
  *                 and 4, hi-hats on every 8th note, a syncopated triangle
  *                 bass and a square-wave arpeggio.
- *   SONG_INFINITE 8-bar loop, E minor, Em - C - G - D (Infinite Version):
- *                 a sawtooth melody with vibrato, off-beat "pumping" saw
- *                 bass, hand claps and open hi-hats.
+ *   SONG_INFINITE 8-bar loop, B minor, Bm - G - D - A (Infinite Version):
+ *                 a tropical / dancehall-pop groove built on the "3-3-2"
+ *                 rhythm: marimba melody, sub bass, claps and a shaker.
+ *                 The melody is original (only the rhythmic feel is a
+ *                 common pop style).
  * In both songs the kick drum lands exactly on every beat, so it is the
  * sound the player should tap along with.
  *
@@ -95,52 +97,68 @@ static void NormalSongStep(Audio *a, int bar, int pos)
     }
 }
 
-/* Infinite Version song: an E-minor dance track (Em - C - G - D), built to
- * sound clearly different from the normal song:
- *   - a real 8-bar MELODY (held notes and rests) instead of an arpeggio,
- *     played by a sawtooth lead with vibrato
- *   - "pumping" sawtooth bass only on the off-beats (kick - BASS - kick - BASS)
- *   - hand claps instead of a snare on beats 2 and 4
- *   - open hi-hats on the off-beats
+/* Infinite Version song: an original B-minor tropical / dancehall-pop
+ * groove (Bm - G - D - A). Its bounce comes from the "3-3-2" rhythm
+ * (tresillo): a bar of 16 sixteenth notes is felt as 3 + 3 + 2, 3 + 3 + 2,
+ * so notes land on 16th positions 0, 3, 6 | 8, 11, 14 instead of evenly.
+ *   - marimba (wooden mallet sound) melody on the 3-3-2 positions
+ *   - deep sub bass on the half-bar tresillo: positions 0, 6 and 12
+ *   - claps on beats 2 and 4, a soft rim click on 16th 10 (dancehall)
+ *   - a shaker on every 16th note, accented on the off-beats
+ * The kick still lands on every beat, like in the normal song.
  * `bar` = 0..7 (the melody is 8 bars; the chords repeat every 4). */
 static void InfiniteSongStep(Audio *a, int bar, int pos)
 {
-    const int chordRoots[CHORD_COUNT] = { 40, 36, 43, 38 };      /* E2 C2 G2 D2 */
-    /* Melody: one MIDI note per 8th note, -1 = rest (the last note rings). */
-    const int melody[INFINITE_SONG_BARS][8] = {
-        { 76, -1, 79, -1, 83, -1, 81, 79 },     /* Em: E G B A G   */
-        { 76, -1, -1, -1, 72, -1, 74, 76 },     /* C:  E . C D E   */
-        { 74, -1, 71, -1, 74, -1, 79, -1 },     /* G:  D B D G     */
-        { 78, -1, -1, -1, 81, -1, 78, 74 },     /* D:  F# . A F# D */
-        { 76, -1, 79, -1, 83, -1, 88, -1 },     /* Em: E G B E(high) */
-        { 86, -1, 84, -1, 83, -1, 79, -1 },     /* C:  D C B G     */
-        { 83, -1, 81, -1, 79, -1, 74, -1 },     /* G:  B A G D     */
-        { 78, -1, -1, -1, 76, -1, -1, -1 },     /* D:  F# . E (back to the top) */
+    const int chordRoots[CHORD_COUNT] = { 47, 43, 50, 45 };      /* B2 G2 D3 A2 */
+    /* Positions of the 3-3-2 rhythm inside a bar (16ths), and the marimba
+     * note played on each one (MIDI, -1 = rest). Original melody. */
+    const int groove[6] = { 0, 3, 6, 8, 11, 14 };
+    const int marimba[INFINITE_SONG_BARS][6] = {
+        { 71, 74, 78, 76, 74, 71 },     /* Bm: B D F# E D B   */
+        { 74, 71, 67, 71, 74, 79 },     /* G:  D B G B D G    */
+        { 78, 74, 69, 74, 78, 81 },     /* D:  F# D A D F# A  */
+        { 76, 73, 69, 73, 76, 81 },     /* A:  E C# A C# E A  */
+        { 83, 81, 78, 74, 78, 81 },     /* Bm: up an octave   */
+        { 79, 78, 74, 71, 74, 79 },     /* G                  */
+        { 78, 81, 86, 81, 78, 74 },     /* D                  */
+        { 76, 73, 76, 81, -1, -1 },     /* A:  breath before the loop */
     };
 
-    if (pos == 4 || pos == 12) {            /* clap on beats 2 and 4 */
+    if (pos == 4 || pos == 12) {            /* claps on beats 2 and 4 */
         a->snare.env = 1.0f;
+    } else if (pos == 10) {                 /* soft rim click: dancehall bounce */
+        a->snare.env = 0.4f;
     }
-    if (pos % 4 == 2) {                     /* off-beat: open hat + bass */
-        a->hat.env = 1.0f;
+    a->hat.env = (pos % 4 == 2) ? 0.9f : 0.35f;    /* shaker */
+    if (pos == 0 || pos == 6 || pos == 12) {
         TriggerNote(&a->bass, NoteToFreq(chordRoots[bar % CHORD_COUNT]));
     }
-    if (pos % 2 == 0 && melody[bar][pos / 2] >= 0) {
-        TriggerNote(&a->lead, NoteToFreq(melody[bar][pos / 2]));
+    for (int i = 0; i < 6; i++) {
+        if (groove[i] == pos && marimba[bar][i] >= 0) {
+            TriggerNote(&a->lead, NoteToFreq(marimba[bar][i]));
+        }
     }
 }
 
 /* Sets how fast each drum / instrument fades, which depends on the song
- * (e.g. the Infinite song has longer melody notes and open hi-hats). */
+ * (e.g. the Infinite song's sub bass rings longer). */
 static void SetSongSound(Audio *a, SongId song)
 {
     bool inf = (song == SONG_INFINITE);
-    a->kick.decay      = DecayFor(inf ? 0.16f : 0.12f);
-    a->kickPitchDecay  = DecayFor(0.03f);
-    a->snare.decay     = DecayFor(inf ? 0.09f : 0.07f);
-    a->hat.decay       = DecayFor(inf ? 0.06f : 0.02f);
-    a->bass.decay      = DecayFor(inf ? 0.13f : 0.22f);
-    a->lead.decay      = DecayFor(inf ? 0.35f : 0.10f);
+    a->kick.decay      = DecayFor(inf ? 0.14f : 0.12f);
+    a->kickPitchDecay  = DecayFor(inf ? 0.025f : 0.03f);
+    a->snare.decay     = DecayFor(inf ? 0.06f : 0.07f);
+    a->hat.decay       = DecayFor(inf ? 0.025f : 0.02f);
+    a->bass.decay      = DecayFor(inf ? 0.30f : 0.22f);
+    a->lead.decay      = DecayFor(inf ? 0.20f : 0.10f);
+}
+
+/* Marimba-like tone: a sine plus a quieter 4th harmonic (4x the
+ * frequency). Real marimba bars ring with exactly this overtone, which
+ * gives the "wooden mallet" colour. `phase` is 0..1. */
+static float MarimbaWave(float phase)
+{
+    return sinf(TWO_PI * phase) * 0.8f + sinf(TWO_PI * 4.0f * phase) * 0.25f;
 }
 
 /* Called whenever the music reaches a new 16th note. */
@@ -184,22 +202,17 @@ static float SynthSample(Audio *a)
 
     float snare, bass, lead, mix;
     if (a->song == SONG_INFINITE) {
-        /* Clap: pure noise. */
+        /* Clap / rim: pure noise. */
         snare = noise * a->snare.env;
 
-        /* Bass: sawtooth wave (buzzier than a triangle). */
-        bass = (2.0f * StepPhase(&a->bass) - 1.0f) * a->bass.env;
+        /* Sub bass: a sine plus its octave so small speakers still hear it. */
+        float p = StepPhase(&a->bass);
+        bass = (sinf(TWO_PI * p) + 0.35f * sinf(TWO_PI * 2.0f * p)) * a->bass.env;
 
-        /* Lead: sawtooth with vibrato. The vibrato is a slow sine (the
-         * "LFO", 5.5 times per second) that bends the pitch by +-0.6%. */
-        a->lfoPhase += 5.5f / AUDIO_SAMPLE_RATE;
-        if (a->lfoPhase >= 1.0f) a->lfoPhase -= 1.0f;
-        float vibrato = 1.0f + 0.006f * sinf(TWO_PI * a->lfoPhase);
-        a->lead.phase += a->lead.freq * vibrato / AUDIO_SAMPLE_RATE;
-        if (a->lead.phase >= 1.0f) a->lead.phase -= 1.0f;
-        lead = (2.0f * a->lead.phase - 1.0f) * a->lead.env;
+        /* Marimba lead. */
+        lead = MarimbaWave(StepPhase(&a->lead)) * a->lead.env;
 
-        mix = kick * 0.95f + snare * 0.30f + hat * 0.10f + bass * 0.30f + lead * 0.13f;
+        mix = kick * 0.90f + snare * 0.28f + hat * 0.07f + bass * 0.40f + lead * 0.26f;
     } else {
         /* Snare: noise plus a short tone. */
         snare = (noise * 0.7f + sinf(TWO_PI * StepPhase(&a->snare)) * 0.3f) * a->snare.env;
@@ -240,7 +253,7 @@ static void GenerateMusic(Audio *a, short *out, int frames)
 
 /* ---------- Sound effects ---------- */
 
-typedef enum { WAVE_SINE, WAVE_SQUARE, WAVE_NOISE } WaveShape;
+typedef enum { WAVE_SINE, WAVE_SQUARE, WAVE_NOISE, WAVE_MARIMBA } WaveShape;
 
 /* Adds one tone to `buf` (float samples) starting at `start` seconds.
  * The frequency slides from f0 to f1 and the volume fades out. */
@@ -261,26 +274,82 @@ static void AddTone(float *buf, int bufFrames, float start, float length,
         switch (shape) {
             case WAVE_SQUARE: v = phase < 0.5f ? 1.0f : -1.0f;  break;
             case WAVE_NOISE:  v = NextNoise(&noiseState);        break;
+            case WAVE_MARIMBA: v = MarimbaWave(phase);           break;
             default:          v = sinf(TWO_PI * phase);           break;
         }
         buf[first + i] += v * env * volume;
     }
 }
 
-/* Builds the samples of one effect and turns them into a raylib Sound. */
-static Sound BuildSfx(SfxId id)
+/* Adds a marimba note (MIDI number) to `buf`. */
+static void AddMarimba(float *buf, int bufFrames, float start, float length,
+                       int midiNote, float volume)
 {
-    const float maxSeconds = 1.0f;
-    int frames = (int)(maxSeconds * AUDIO_SAMPLE_RATE);
-    float *mix = (float *)calloc((size_t)frames, sizeof(float));
-    short *pcm = (short *)malloc((size_t)frames * sizeof(short));
-    Sound sound = { 0 };
-    if (mix == NULL || pcm == NULL) {
-        free(mix);
-        free(pcm);
-        return sound;
-    }
+    float f = NoteToFreq(midiNote);
+    AddTone(buf, bufFrames, start, length, f, f, volume, WAVE_MARIMBA);
+}
 
+/* Infinite Version effects: marimba notes in B minor, the key of the
+ * Infinite song, so they blend into the music.
+ * Writes the effect into `mix`; returns its length in seconds, or 0 for
+ * effects that use the normal version (SFX_WIN cannot happen there). */
+static float FillInfiniteSfx(float *mix, int frames, SfxId id)
+{
+    switch (id) {
+        case SFX_EAT: {
+            /* Wooden "chomp", a quick run up B minor, a soft shimmer. */
+            AddMarimba(mix, frames, 0.0f, 0.08f, 71, 0.30f);                /* B4 */
+            const int notes[3] = { 86, 90, 95 };                            /* D6 F#6 B6 */
+            for (int i = 0; i < 3; i++)
+                AddMarimba(mix, frames, 0.05f + i * 0.055f, 0.22f, notes[i], 0.26f);
+            AddTone(mix, frames, 0.16f, 0.28f, 3951, 4186, 0.05f, WAVE_SINE);
+            return 0.45f;
+        }
+        case SFX_BOOSTER: {
+            const int notes[4] = { 71, 74, 78, 83 };                        /* B D F# B */
+            for (int i = 0; i < 4; i++)
+                AddMarimba(mix, frames, i * 0.06f, 0.16f, notes[i], 0.32f);
+            return 0.36f;
+        }
+        case SFX_CRASH:
+            AddTone(mix, frames, 0.0f, 0.45f, 0, 0, 0.45f, WAVE_NOISE);
+            AddTone(mix, frames, 0.0f, 0.40f, 160, 40, 0.55f, WAVE_SINE);
+            AddMarimba(mix, frames, 0.0f, 0.25f, 62, 0.30f);                /* D4 */
+            AddMarimba(mix, frames, 0.12f, 0.35f, 59, 0.30f);               /* B3 */
+            return 0.50f;
+        case SFX_LIFE_LOST: {
+            const int notes[3] = { 78, 74, 71 };                            /* F# D B, falling */
+            for (int i = 0; i < 3; i++)
+                AddMarimba(mix, frames, i * 0.08f, 0.18f, notes[i], 0.32f);
+            return 0.40f;
+        }
+        case SFX_TAP_PERFECT:
+            /* A clear marimba B4 with a small mallet click. */
+            AddTone(mix, frames, 0.0f, 0.010f, 0, 0, 0.12f, WAVE_NOISE);
+            AddMarimba(mix, frames, 0.0f, 0.09f, 71, 0.30f);
+            return 0.09f;
+        case SFX_TAP_GOOD:
+            /* Softer and lower: marimba F#4. */
+            AddTone(mix, frames, 0.0f, 0.008f, 0, 0, 0.07f, WAVE_NOISE);
+            AddMarimba(mix, frames, 0.0f, 0.08f, 66, 0.22f);
+            return 0.08f;
+        case SFX_LEVEL_UP: {
+            const int notes[4] = { 81, 85, 88, 93 };                        /* A C# E A */
+            for (int i = 0; i < 4; i++)
+                AddMarimba(mix, frames, i * 0.07f, 0.18f, notes[i], 0.28f);
+            return 0.42f;
+        }
+        case SFX_MENU:
+            AddMarimba(mix, frames, 0.0f, 0.06f, 83, 0.24f);                /* B5 */
+            return 0.06f;
+        default:
+            return 0.0f;
+    }
+}
+
+/* Normal effects. Writes the effect into `mix`; returns its length. */
+static float FillNormalSfx(float *mix, int frames, SfxId id)
+{
     float used = 0.0f;  /* length of the effect in seconds */
     switch (id) {
         case SFX_EAT: {
@@ -344,6 +413,28 @@ static Sound BuildSfx(SfxId id)
             used = 0.04f;
             break;
     }
+    return used;
+}
+
+/* Builds the samples of one effect and turns them into a raylib Sound.
+ * `infinite` picks the marimba version that matches the Infinite song. */
+static Sound BuildSfx(SfxId id, bool infinite)
+{
+    const float maxSeconds = 1.0f;
+    int frames = (int)(maxSeconds * AUDIO_SAMPLE_RATE);
+    float *mix = (float *)calloc((size_t)frames, sizeof(float));
+    short *pcm = (short *)malloc((size_t)frames * sizeof(short));
+    Sound sound = { 0 };
+    if (mix == NULL || pcm == NULL) {
+        free(mix);
+        free(pcm);
+        return sound;
+    }
+
+    float used = infinite ? FillInfiniteSfx(mix, frames, id) : 0.0f;
+    if (used <= 0.0f) {
+        used = FillNormalSfx(mix, frames, id);  /* normal sound (or fallback) */
+    }
 
     int usedFrames = (int)(used * AUDIO_SAMPLE_RATE);
     for (int i = 0; i < usedFrames; i++) {
@@ -384,7 +475,8 @@ void AudioInit(Audio *audio)
     audio->noiseState  = 22222u;
 
     for (int i = 0; i < SFX_COUNT; i++) {
-        audio->sfx[i] = BuildSfx((SfxId)i);
+        audio->sfx[i] = BuildSfx((SfxId)i, false);
+        audio->sfxInfinite[i] = BuildSfx((SfxId)i, true);
     }
     audio->sfxLoaded = true;
 }
@@ -395,7 +487,10 @@ void AudioClose(Audio *audio)
         return;
     }
     if (audio->sfxLoaded) {
-        for (int i = 0; i < SFX_COUNT; i++) UnloadSound(audio->sfx[i]);
+        for (int i = 0; i < SFX_COUNT; i++) {
+            UnloadSound(audio->sfx[i]);
+            UnloadSound(audio->sfxInfinite[i]);
+        }
     }
     UnloadAudioStream(audio->stream);
     free(audio->buffer);
@@ -408,7 +503,6 @@ void AudioMusicStart(Audio *audio, SongId song, float bpm)
 {
     audio->song = song;
     SetSongSound(audio, song);
-    audio->lfoPhase = 0.0f;
     audio->bpm = bpm;
     audio->beatPos = 0.0;
     audio->sixteenth = -1;
@@ -477,6 +571,7 @@ bool AudioMusicClockOk(const Audio *audio)
 void AudioPlaySfx(Audio *audio, SfxId id)
 {
     if (audio->ready && audio->sfxLoaded) {
-        PlaySound(audio->sfx[id]);
+        /* The effect set follows the song of the current / last round. */
+        PlaySound(audio->song == SONG_INFINITE ? audio->sfxInfinite[id] : audio->sfx[id]);
     }
 }
