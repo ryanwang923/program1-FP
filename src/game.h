@@ -13,6 +13,7 @@
  *   spawn.c     random placement with rand()
  *   audio.c     real-time music synthesizer + sound effects
  *   rhythm.c    beat clock and timing judgement
+ *   booster.c   Speed Booster, Size Reducer, Extra Life
  *
  * AI disclosure: initial version drafted with Claude (Anthropic).
  * Checked by: compiling for desktop and web and running both builds.
@@ -26,6 +27,7 @@
 #include "snake.h"
 #include "audio.h"
 #include "rhythm.h"
+#include "booster.h"
 
 /* Which screen the game is currently showing. */
 typedef enum {
@@ -52,6 +54,7 @@ typedef struct {
     Snake snake;        /* the snake (body allocated with malloc) */
     Audio audio;        /* music synthesizer and sound effects */
     Rhythm rhythm;      /* beat clock, judgement, combo */
+    Boosters boosters;  /* active booster effects and extra lives */
 
     /* Menus */
     MapInput mapInput;  /* map size input screen */

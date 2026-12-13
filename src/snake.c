@@ -100,6 +100,16 @@ void SnakeAdvance(Snake *snake, bool grow)
      * (the previous tail) is no longer counted. */
 }
 
+void SnakeShrink(Snake *snake, int amount, int minLength)
+{
+    /* In the ring buffer the tail is simply the oldest counted entry,
+     * so shrinking only means counting fewer segments. */
+    snake->length -= amount;
+    if (snake->length < minLength) {
+        snake->length = minLength;
+    }
+}
+
 bool SnakeOccupies(const Snake *snake, GridPos pos, bool ignoreTail)
 {
     int count = ignoreTail ? snake->length - 1 : snake->length;

@@ -7,6 +7,7 @@
 #include "gameplay.h"
 #include "config.h"
 #include "spawn.h"
+#include "booster.h"
 
 #include <math.h>
 
@@ -35,6 +36,7 @@ bool GameplayStartRound(Game *game)
     game->foodEaten = 0;
     game->foodTarget = ComputeFoodTarget(&game->map);
     game->lastHalfBeat = -1000;   /* nothing handled yet */
+    BoostersReset(&game->boosters);
 
     /* Obstacles first, then food, so food never lands on an obstacle. */
     int cells = game->map.width * game->map.height;
@@ -102,8 +104,15 @@ static bool WillCollide(const Game *game, GridPos next)
 /* Called after the head moved onto a food cell. */
 static void EatFood(Game *game, GridPos cell)
 {
+    bool isBooster = (MapGet(&game->map, cell.x, cell.y) == CELL_BOOSTER_FOOD);
     MapSet(&game->map, cell.x, cell.y, CELL_EMPTY);
     game->foodEaten++;
+
+    if (isBooster) {
+        /* The booster TYPE is decided now, with rand(). */
+        BoosterType type = BoosterRandomType();
+        BoosterApply(&game->boosters, &game->snake, type, game->rhythm.beat);
+    }
 
     if (game->foodEaten >= game->foodTarget) {
         EndRound(game, true);
@@ -114,14 +123,28 @@ static void EatFood(Game *game, GridPos cell)
     }
 }
 
+/* A collision happened. With an extra life the snake survives:
+ * the step is cancelled and the snake freezes for a moment so the
+ * player can turn away. Without one, the round is lost. */
+static void HandleCollision(Game *game, long halfBeat)
+{
+    Boosters *b = &game->boosters;
+    if (b->extraLives > 0) {
+        b->extraLives--;
+        b->freezeUntilHalfBeat = halfBeat + EXTRA_LIFE_FREEZE_BEATS * 2;
+        return;
+    }
+    EndRound(game, false);
+}
+
 /* One step of the snake. Called by the step scheduler (OnHalfBeat).
  * The movement rules do not know about music at all: the scheduler
  * decides WHEN to step, this function decides WHAT happens. */
-static void SnakeStep(Game *game)
+static void SnakeStep(Game *game, long halfBeat)
 {
     GridPos next = SnakeNextHead(&game->snake);
     if (WillCollide(game, next)) {
-        EndRound(game, false);
+        HandleCollision(game, halfBeat);
         return;
     }
 
@@ -140,9 +163,13 @@ static void OnHalfBeat(Game *game, long h)
     if (h < COUNT_IN_BEATS * 2) {
         return;                     /* still counting in: do not move */
     }
+    if (h < game->boosters.freezeUntilHalfBeat) {
+        return;                     /* just used an extra life: wait */
+    }
     bool onBeat = (h % 2 == 0);
-    if (onBeat) {
-        SnakeStep(game);
+    bool speed = BoosterSpeedActive(&game->boosters, h / 2.0);
+    if (onBeat || speed) {
+        SnakeStep(game, h);         /* speed: also step on the half beat */
     }
 }
 
@@ -159,7 +186,8 @@ static void RunStepScheduler(Game *game)
         game->lastHalfBeat = half - 1;
     }
     while (game->lastHalfBeat < half && game->screen == SCREEN_PLAYING) {
-        game->lastHalfBeat++;        OnHalfBeat(game, game->lastHalfBeat);
+        game->lastHalfBeat++;
+        OnHalfBeat(game, game->lastHalfBeat);
     }
 }
 

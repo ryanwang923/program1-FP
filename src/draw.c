@@ -74,6 +74,11 @@ static void DrawBoard(const Game *game)
 /* Draws every segment, tail first, so the head is drawn on top. */
 static void DrawSnake(const Game *game)
 {
+    /* Blink while frozen after using an extra life. */
+    bool frozen = game->lastHalfBeat < game->boosters.freezeUntilHalfBeat;
+    if (frozen && ((int)(GetTime() * 10) % 2 == 0)) {
+        return;
+    }
     int gap = game->cellSize / 10;  /* small gap so segments look separate */
     for (int i = game->snake.length - 1; i >= 0; i--) {
         GridPos s = SnakeSegment(&game->snake, i);
@@ -90,6 +95,19 @@ static void DrawHud(const Game *game)
              BOARD_MARGIN, 24, 28, RAYWHITE);
     DrawText(TextFormat("Length: %d", game->snake.length),
              BOARD_MARGIN + 260, 24, 28, RAYWHITE);
+    DrawText(TextFormat("Lives: %d", game->boosters.extraLives),
+             BOARD_MARGIN + 460, 24, 28, COLOR_FOOD);
+    if (BoosterSpeedActive(&game->boosters, game->rhythm.beat)) {
+        DrawText("SPEED x2", BOARD_MARGIN + 640, 24, 28, COLOR_BOOSTER);
+    }
+
+    /* "Got ..." banner for two beats after picking up a booster. */
+    const Boosters *b = &game->boosters;
+    if (b->hasLastPickup && game->rhythm.beat - b->lastPickupBeat < 2.0) {
+        const char *text = TextFormat("+ %s", BoosterName(b->lastType));
+        int w = MeasureText(text, 40);
+        DrawText(text, (SCREEN_WIDTH - w) / 2, HUD_HEIGHT - 10, 40, COLOR_BOOSTER);
+    }
 }
 
 /* A frame around the board that flashes on every beat. */

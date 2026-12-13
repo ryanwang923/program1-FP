@@ -62,6 +62,9 @@ GridPos SnakeNextHead(const Snake *snake);
  * so the snake becomes one segment longer. */
 void SnakeAdvance(Snake *snake, bool grow);
 
+/* Removes `amount` segments from the tail, keeping at least `minLength`. */
+void SnakeShrink(Snake *snake, int amount, int minLength);
+
 /* True if any segment is at `pos`. With ignoreTail = true the tail is
  * skipped: on a normal step the tail moves away, so the head may
  * legally move into the cell the tail is leaving. */

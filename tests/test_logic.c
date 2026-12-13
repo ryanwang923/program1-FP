@@ -15,6 +15,7 @@
 #include "../src/snake.h"
 #include "../src/spawn.h"
 #include "../src/rhythm.h"
+#include "../src/booster.h"
 
 /* Counts failures without any global variable: the counter is passed in. */
 #define CHECK(failures, cond)                                              \
@@ -170,6 +171,33 @@ static void TestJudgement(int *failures)
     CHECK(failures, RhythmErrorMs(7.95, 100.0f) < -29.9 && RhythmErrorMs(7.95, 100.0f) > -30.1);
 }
 
+static void TestBoosters(int *failures)
+{
+    printf("Boosters\n");
+    Boosters b;
+    Snake s = { 0 };
+    BoostersReset(&b);
+    SnakeCreate(&s, 100, (GridPos){ 10, 5 }, 6, DIR_RIGHT);
+
+    BoosterApply(&b, &s, BOOSTER_SPEED, 10.0);
+    CHECK(failures, BoosterSpeedActive(&b, 10.0 + SPEED_BOOST_BEATS - 0.5));
+    CHECK(failures, !BoosterSpeedActive(&b, 10.0 + SPEED_BOOST_BEATS));
+
+    BoosterApply(&b, &s, BOOSTER_SIZE_REDUCER, 11.0);
+    CHECK(failures, s.length == 6 - SIZE_REDUCER_AMOUNT);
+    for (int i = 0; i < 5; i++) BoosterApply(&b, &s, BOOSTER_SIZE_REDUCER, 12.0);
+    CHECK(failures, s.length == SNAKE_MIN_LENGTH);
+
+    for (int i = 0; i < MAX_EXTRA_LIVES + 2; i++) BoosterApply(&b, &s, BOOSTER_EXTRA_LIFE, 13.0);
+    CHECK(failures, b.extraLives == MAX_EXTRA_LIVES);
+
+    /* rand() % 3 must produce every type. */
+    int seen[BOOSTER_TYPE_COUNT] = { 0 };
+    for (int i = 0; i < 300; i++) seen[BoosterRandomType()]++;
+    CHECK(failures, seen[0] > 0 && seen[1] > 0 && seen[2] > 0);
+    SnakeDestroy(&s);
+}
+
 int main(void)
 {
     int failures = 0;
@@ -182,6 +210,7 @@ int main(void)
     TestConnectivity(&failures);
     TestObstaclePlacement(&failures);
     TestJudgement(&failures);
+    TestBoosters(&failures);
 
     printf("\n%s (%d failure%s)\n", failures == 0 ? "ALL TESTS PASSED" : "TESTS FAILED",
            failures, failures == 1 ? "" : "s");

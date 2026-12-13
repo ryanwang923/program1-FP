@@ -70,6 +70,13 @@
 #define WIN_FOOD_MAX        20
 #define BOOSTER_FOOD_CHANCE 30    /* % chance that new food is booster food */
 
+/* ---------- Boosters (see booster.h for how each one works) ---------- */
+#define SPEED_BOOST_BEATS        8  /* Speed Booster lasts this many beats (2 steps per beat) */
+#define SIZE_REDUCER_AMOUNT      3  /* segments removed by the Size Reducer */
+#define SNAKE_MIN_LENGTH         2  /* the Size Reducer never goes below this */
+#define MAX_EXTRA_LIVES          3  /* most lives the player can hold */
+#define EXTRA_LIFE_FREEZE_BEATS  2  /* beats the snake waits after a life is used */
+
 /* ---------- Obstacles ---------- */
 #define OBSTACLE_PERCENT        4 /* % of map cells that start as obstacles (5 x 5 -> 1) */
 #define OBSTACLE_SAFE_DISTANCE  3 /* no obstacle this close (in cells) to the snake's head */
