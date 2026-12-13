@@ -102,8 +102,11 @@ chosen with `rand() % 3`**:
   shadow away from the head. Food glows a little so it can be found in the
   dark.
 - **Bearded-dragon head** (an original drawing made from shapes): orange face,
-  spiky beard, blinking eyes, and a big mouth that opens on every beat (wide
-  open after a crash).
+  beard spikes on the side that joins the body, blinking eyes, and a big
+  "D"-shaped mouth that opens wider on every beat (and after a crash).
+- **How-to-play guide** on the start screen: pictures of the apple, the gem
+  and an obstacle with what each does, the three boosters and the rhythm
+  rules (numbers are read from `config.h`, so they stay correct).
 - **Sparkles:** twinkling yellow stars pop up around the head after eating.
 - **Game feel:** smooth (eased) movement between cells; shiny apples,
   spinning gems and five kinds of obstacles (all drawn in code); particle

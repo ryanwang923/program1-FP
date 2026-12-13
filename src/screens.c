@@ -3,14 +3,17 @@
  *
  * AI disclosure: initial version drafted with Claude (Anthropic).
  * Checked by: compiling for desktop and web; typing valid and invalid
- * sizes (4, 41, empty, 5 x 40) and using both menu options.
+ * sizes (4, 41, empty, 5 x 40) and using both menu options; reading the
+ * "how to play" panel against the rules in gameplay.c and booster.c.
  */
 #include "screens.h"
 #include "config.h"
 #include "draw.h"
 #include "gameplay.h"
+#include "sprites.h"
 #include "ui_text.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,6 +22,12 @@
 #define COLOR_FIELD      (Color){ 34, 40, 58, 255 }
 #define COLOR_FIELD_ON   (Color){ 70, 200, 90, 255 }
 #define COLOR_DIM_TEXT   (Color){ 150, 160, 180, 255 }
+#define COLOR_PANEL      (Color){ 26, 31, 46, 255 }
+#define COLOR_SPEED_TEXT (Color){ 110, 215, 255, 255 }
+#define COLOR_SHRINK_TEXT (Color){ 200, 150, 255, 255 }
+#define COLOR_LIFE_TEXT  (Color){ 255, 120, 140, 255 }
+#define COLOR_BOOSTER_TEXT (Color){ 255, 205, 70, 255 }
+#define GUIDE_ICON_SIZE  54.0f      /* size of the food pictures in the guide */
 
 /* ---------- Small drawing helpers ---------- */
 
@@ -30,7 +39,7 @@ static void DrawCentered(const Game *game, const char *text, int y, int size, Co
 /* Screen rectangle of input field 0 (width) or 1 (height). */
 static Rectangle FieldRect(int index)
 {
-    return (Rectangle){ SCREEN_WIDTH / 2.0f - 160 + index * 180, 300, 140, 70 };
+    return (Rectangle){ SCREEN_WIDTH / 2.0f - 160 + index * 180, 190, 140, 70 };
 }
 
 /* ---------- Audio offset calibration ---------- */
@@ -196,32 +205,91 @@ static void DrawField(const Game *game, int index, const char *label)
     UiDrawText(ui, label, r.x + (r.width - lw) / 2, r.y - 32, 22, COLOR_DIM_TEXT);
 }
 
+/* One line of text at (x, y) in the guide panel. */
+static void GuideText(const Game *game, const char *text, float x, float y, float size, Color color)
+{
+    UiDrawText(&game->text, text, x, y, size, color);
+}
+
+/* A booster name in its own color followed by what it does. */
+static void GuideBooster(const Game *game, const char *name, const char *effect,
+                         float x, float y, Color color)
+{
+    GuideText(game, name, x, y, 17, color);
+    GuideText(game, effect, x + UiMeasureText(&game->text, name, 17) + 10, y, 17, RAYWHITE);
+}
+
+/* "How to play" panel: the food pictures with what eating them does,
+ * what ends the game, and the rhythm rules. Every number comes from
+ * config.h, so the text stays correct after changing a constant. */
+static void DrawGuide(const Game *game)
+{
+    Rectangle panel = { 60, 318, SCREEN_WIDTH - 120, 292 };
+    DrawRectangleRounded(panel, 0.06f, 8, COLOR_PANEL);
+    DrawRectangleRoundedLinesEx(panel, 0.06f, 8, 2.0f, COLOR_FIELD);
+    GuideText(game, "HOW TO PLAY", panel.x + 24, panel.y + 12, 22, COLOR_TITLE);
+
+    double spin = GetTime() * 0.8;                        /* gem spin */
+    float pulse = 0.5f + 0.5f * sinf((float)GetTime() * 4.0f);
+
+    /* Left column: the two kinds of food. */
+    float ix = panel.x + 50, tx = panel.x + 90, y = panel.y + 52;
+    SpriteApple((Vector2){ ix, y + 22 }, GUIDE_ICON_SIZE, pulse);
+    GuideText(game, "Apple", tx, y, 20, RAYWHITE);
+    GuideText(game, TextFormat("+1 length,  +%d points (x combo)", SCORE_FOOD), tx, y + 25, 17, COLOR_DIM_TEXT);
+
+    y += 72;
+    SpriteGem((Vector2){ ix, y + 22 }, GUIDE_ICON_SIZE, pulse, spin);
+    GuideText(game, "Golden gem", tx, y, 20, COLOR_BOOSTER_TEXT);
+    GuideText(game, "+1 length and ONE random booster:", tx, y + 25, 17, COLOR_DIM_TEXT);
+    GuideBooster(game, "SPEED x2", TextFormat("2 steps per beat for %d beats", SPEED_BOOST_BEATS),
+                 tx, y + 54, COLOR_SPEED_TEXT);
+    GuideBooster(game, "SIZE REDUCER", TextFormat("snake loses %d segments", SIZE_REDUCER_AMOUNT),
+                 tx, y + 78, COLOR_SHRINK_TEXT);
+    GuideBooster(game, "EXTRA LIFE", TextFormat("survive one crash (max %d)", MAX_EXTRA_LIVES),
+                 tx, y + 102, COLOR_LIFE_TEXT);
+
+    /* Right column: danger and rhythm rules. */
+    float rx = panel.x + panel.width / 2 + 40, rtx = rx + 44;
+    y = panel.y + 52;
+    float cell = GUIDE_ICON_SIZE;
+    SpriteObstacle(OBSTACLE_STONE, (Rectangle){ rx - cell / 2, y, cell, cell }, 0, 0, 1.0f, 0.0f);
+    GuideText(game, "Obstacles, walls, your own body", rtx, y, 20, RAYWHITE);
+    GuideText(game, "hitting one = game over", rtx, y + 25, 17, COLOR_DIM_TEXT);
+
+    y += 72;
+    GuideText(game, "W A S D  -  turn the snake", rx - 22, y, 18, RAYWHITE);
+    GuideText(game, "Press ON THE BEAT: PERFECT / GOOD", rx - 22, y + 26, 18, RAYWHITE);
+    GuideText(game, "builds a combo = more points", rx - 22, y + 50, 17, COLOR_DIM_TEXT);
+    GuideText(game, TextFormat("%d food = next level (faster music)", FOOD_PER_LEVEL), rx - 22, y + 78, 18, RAYWHITE);
+    GuideText(game, "Clear every level to win!   P / ESC: pause", rx - 22, y + 104, 17, COLOR_DIM_TEXT);
+}
+
 void ScreensDrawMapInput(const Game *game)
 {
     const MapInput *in = &game->mapInput;
-    DrawCentered(game, "RHYTHM SNAKE", 110, 72, COLOR_TITLE);
-    DrawCentered(game, "Move to the beat. Eat. Grow. Survive.", 195, 24, COLOR_DIM_TEXT);
+    DrawCentered(game, "RHYTHM SNAKE", 34, 64, COLOR_TITLE);
+    DrawCentered(game, "Move to the beat. Eat. Grow. Survive.", 104, 22, COLOR_DIM_TEXT);
 
     DrawField(game, 0, "WIDTH");
     DrawField(game, 1, "HEIGHT");
-    DrawCentered(game, "x", 315, 40, COLOR_DIM_TEXT);
+    DrawCentered(game, "x", 205, 40, COLOR_DIM_TEXT);
 
-    DrawCentered(game, TextFormat("Choose the map size (%d - %d each)", MAP_MIN_SIZE, MAP_MAX_SIZE),
-                 400, 22, COLOR_DIM_TEXT);
     if (in->error[0] != '\0') {
-        DrawCentered(game, in->error, 440, 24, RED);
+        DrawCentered(game, in->error, 278, 22, RED);
+    } else {
+        DrawCentered(game, TextFormat("Choose the map size (%d - %d each), then press ENTER",
+                                      MAP_MIN_SIZE, MAP_MAX_SIZE), 278, 20, RAYWHITE);
     }
 
-    DrawCentered(game, "Type numbers   TAB / arrows: switch field   ENTER: start", 500, 20, RAYWHITE);
-    DrawCentered(game, "In game:  W A S D to turn - tap ON THE BEAT for combo points   P / ESC: pause",
-                 535, 20, RAYWHITE);
-    DrawCentered(game, "Every W/A/S/D press counts as a tap, even straight ahead.", 565, 18, COLOR_DIM_TEXT);
-    DrawOffsetLine(game, 620);
+    DrawGuide(game);
+
+    DrawCentered(game, "Type numbers    TAB / arrows: switch field    ENTER: start", 628, 18, COLOR_DIM_TEXT);
+    DrawOffsetLine(game, 656);
     if (game->highScore > 0) {
-        DrawCentered(game, TextFormat("High score: %d", game->highScore), 660, 22, GOLD);
+        DrawCentered(game, TextFormat("High score: %d", game->highScore), 686, 20, GOLD);
     }
 }
-
 /* ---------- Pause ---------- */
 
 void ScreensUpdatePaused(Game *game)
