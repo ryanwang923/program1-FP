@@ -116,6 +116,20 @@ static GridPos PreviousCell(const Game *game, int i)
     return SnakeSegment(s, i + 1);
 }
 
+/* How far (in cells) the head is pushed towards the cell it is about to
+ * hit: it trembles while the collision grace runs, and is stuck halfway
+ * into the obstacle / wall after the crash. */
+static float HeadBump(const Game *game)
+{
+    if (game->crashPending) {
+        return 0.12f + 0.08f * sinf((float)GetTime() * 60.0f);
+    }
+    if (game->screen == SCREEN_GAME_OVER && game->crashCause != CRASH_NONE) {
+        return 0.35f;
+    }
+    return 0.0f;
+}
+
 /* Interpolated pixel centre of segment i. */
 static Vector2 SegmentCenter(const Game *game, int i, float progress)
 {
@@ -123,6 +137,12 @@ static Vector2 SegmentCenter(const Game *game, int i, float progress)
     GridPos before = PreviousCell(game, i);
     float x = before.x * (1.0f - progress) + now.x * progress;
     float y = before.y * (1.0f - progress) + now.y * progress;
+    if (i == 0) {
+        float bump = HeadBump(game);
+        GridPos target = game->crashPending ? SnakeNextHead(&game->snake) : game->crashCell;
+        x += (target.x - now.x) * bump;
+        y += (target.y - now.y) * bump;
+    }
     Vector2 p = CellToScreen(game, x, y);
     return (Vector2){ p.x + game->cellSize / 2.0f, p.y + game->cellSize / 2.0f };
 }
@@ -180,6 +200,37 @@ static void DrawSnake(const Game *game)
                     cs * 0.055f, BLACK);
     }
 }
+/* Red marker on what the snake hit: the edge between the head and the
+ * crash cell, plus a cross on the cell if it is inside the map. Shown
+ * after the crash (and for 2 beats when an extra life saved the snake). */
+static void DrawCrashMarker(const Game *game)
+{
+    if (game->crashCause == CRASH_NONE) {
+        return;
+    }
+    bool over = (game->screen == SCREEN_GAME_OVER);
+    if (!over && game->rhythm.beat - game->crashBeat > 2.0) {
+        return;
+    }
+    float cs = (float)game->cellSize;
+    float alpha = 0.55f + 0.45f * sinf((float)GetTime() * 10.0f);
+    Color red = Fade((Color){ 255, 60, 70, 255 }, alpha);
+
+    Vector2 a = DrawCellCenter(game, SnakeSegment(&game->snake, 0));
+    Vector2 b = DrawCellCenter(game, game->crashCell);
+    Vector2 edge = { (a.x + b.x) / 2, (a.y + b.y) / 2 };
+    bool vertical = (game->crashCell.x != SnakeSegment(&game->snake, 0).x);
+    Rectangle bar = vertical ? (Rectangle){ edge.x - 3, edge.y - cs / 2, 6, cs }
+                             : (Rectangle){ edge.x - cs / 2, edge.y - 3, cs, 6 };
+    DrawRectangleRec(bar, red);
+
+    if (MapInBounds(&game->map, game->crashCell.x, game->crashCell.y)) {
+        float h = cs * 0.32f;
+        DrawLineEx((Vector2){ b.x - h, b.y - h }, (Vector2){ b.x + h, b.y + h }, 4.0f, red);
+        DrawLineEx((Vector2){ b.x - h, b.y + h }, (Vector2){ b.x + h, b.y - h }, 4.0f, red);
+    }
+}
+
 /* A small heart made of two circles and a triangle. */
 static void DrawHeart(float x, float y, float size, Color color)
 {
@@ -334,6 +385,7 @@ void DrawPlayfield(const Game *game)
     DrawBeatFrame(game);
     DrawBoard(game);
     DrawSnake(game);
+    DrawCrashMarker(game);
     EffectsDraw(&game->fx);
     EndMode2D();
 

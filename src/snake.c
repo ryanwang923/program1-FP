@@ -41,6 +41,7 @@ bool SnakeCreate(Snake *snake, int capacity, GridPos start, int length, Directio
     snake->length = length;
     snake->dir = dir;
     snake->nextDir = dir;
+    snake->queuedTurns = 0;
 
     /* Fill the buffer from tail (index 0) to head (index length-1),
      * each segment one cell further in `dir`. */
@@ -76,12 +77,28 @@ GridPos SnakeSegment(const Snake *snake, int i)
 
 void SnakeSetDirection(Snake *snake, Direction dir)
 {
-    /* Compare with the direction of the LAST STEP, not nextDir:
-     * otherwise pressing UP then LEFT quickly while moving RIGHT
-     * could sneak in a reversal before the snake has moved. */
-    if (!IsOpposite(snake->dir, dir)) {
-        snake->nextDir = dir;
+    int n = snake->queuedTurns;
+    /* The direction the snake will have after all queued turns. New
+     * turns are checked against THIS, so a quick UP then LEFT while
+     * moving RIGHT becomes "up, then left" and never a reversal. */
+    Direction last = (n > 0) ? snake->turnQueue[n - 1] : snake->dir;
+    /* ...and the direction before that last queued turn. */
+    Direction before = (n > 1) ? snake->turnQueue[n - 2] : snake->dir;
+
+    if (dir == last) {
+        return;                             /* already going that way */
     }
+    if (IsOpposite(last, dir)) {
+        /* Changed mind: replace the last queued turn (if that is not a
+         * reversal itself). With an empty queue this is a real reversal. */
+        if (n > 0 && !IsOpposite(before, dir)) {
+            snake->turnQueue[n - 1] = dir;
+        }
+    } else if (n < SNAKE_TURN_QUEUE) {
+        snake->turnQueue[n] = dir;          /* a new turn */
+        snake->queuedTurns++;
+    }
+    snake->nextDir = (snake->queuedTurns > 0) ? snake->turnQueue[0] : snake->dir;
 }
 
 GridPos SnakeNextHead(const Snake *snake)
@@ -98,6 +115,15 @@ void SnakeAdvance(Snake *snake, bool grow)
     snake->head = (snake->head + 1) % snake->capacity;
     snake->body[snake->head] = newHead;
     snake->dir = snake->nextDir;
+
+    /* The first queued turn has been used: shift the queue. */
+    if (snake->queuedTurns > 0) {
+        for (int i = 1; i < snake->queuedTurns; i++) {
+            snake->turnQueue[i - 1] = snake->turnQueue[i];
+        }
+        snake->queuedTurns--;
+    }
+    snake->nextDir = (snake->queuedTurns > 0) ? snake->turnQueue[0] : snake->dir;
 
     if (grow && snake->length < snake->capacity) {
         snake->length++;

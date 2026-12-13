@@ -53,9 +53,20 @@ static void TestReverseIsIgnored(int *failures)
     CHECK(failures, s.nextDir == DIR_RIGHT);
     SnakeSetDirection(&s, DIR_UP);
     CHECK(failures, s.nextDir == DIR_UP);
-    /* Quick UP then LEFT before moving must not reverse either. */
+    /* Quick UP then LEFT before moving: up first, then left (no reversal). */
     SnakeSetDirection(&s, DIR_LEFT);
     CHECK(failures, s.nextDir == DIR_UP);
+    SnakeAdvance(&s, false);
+    CHECK(failures, s.dir == DIR_UP && s.nextDir == DIR_LEFT);
+    SnakeAdvance(&s, false);
+    CHECK(failures, s.dir == DIR_LEFT && s.queuedTurns == 0);
+    SnakeDestroy(&s);
+
+    /* Changing your mind before the step: UP then DOWN (moving RIGHT) -> DOWN. */
+    SnakeCreate(&s, 25, (GridPos){ 2, 2 }, 3, DIR_RIGHT);
+    SnakeSetDirection(&s, DIR_UP);
+    SnakeSetDirection(&s, DIR_DOWN);
+    CHECK(failures, s.nextDir == DIR_DOWN && s.queuedTurns == 1);
     SnakeDestroy(&s);
 }
 

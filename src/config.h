@@ -46,6 +46,11 @@
  * late (but still in the PERFECT window) still turns the snake on this beat. */
 #define STEP_LATE_GRACE_MS  60.0f
 
+/* Collision grace ("coyote time"): when the next step would crash, the
+ * snake waits up to this long for a turn before the crash really happens.
+ * A turn pressed a little too late can still save the snake. */
+#define COLLISION_GRACE_MS  150.0f
+
 /* Default calibration: how much later than computed the player hears the
  * music (speaker / browser delay). Adjustable in game with [ and ]. */
 #if defined(PLATFORM_WEB)
@@ -88,6 +93,11 @@
 #define SNAKE_MIN_LENGTH         2  /* the Size Reducer never goes below this */
 #define MAX_EXTRA_LIVES          3  /* most lives the player can hold */
 #define EXTRA_LIFE_FREEZE_BEATS  2  /* beats the snake waits after a life is used */
+
+/* ---------- Menus ---------- */
+/* After a round ends, keys are ignored for this long, so W/A/S/D presses
+ * made while dying do not move the New Game / Quit selection. */
+#define MENU_INPUT_DELAY_S  0.6
 
 /* ---------- Screen shake strength (pixels) ---------- */
 #define SHAKE_EAT       4.0f

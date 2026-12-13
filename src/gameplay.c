@@ -45,6 +45,8 @@ bool GameplayStartRound(Game *game)
     game->lastStepBeat = -1000.0; /* no step yet: draw the snake at rest */
     game->lastStepDuration = 1.0f;
     game->lastStepGrew = false;
+    game->crashPending = false;
+    game->crashCause = CRASH_NONE;
     EffectsReset(&game->fx);
     BoostersReset(&game->boosters);
 
@@ -57,7 +59,6 @@ bool GameplayStartRound(Game *game)
     RhythmReset(&game->rhythm, BASE_BPM);
     AudioMusicStart(&game->audio, BASE_BPM);
 
-    game->menuSelection = 0;    /* end-of-round prompt starts on "New Game" */
     game->screen = SCREEN_PLAYING;
     return true;
 }
@@ -76,6 +77,8 @@ static void EndRound(Game *game, bool won)
         game->newHighScore = true;
         StorageSaveHighScore(game->score);
     }
+    game->menuSelection = 0;            /* the prompt starts on "New Game" */
+    game->roundEndTime = GetTime();
     game->screen = won ? SCREEN_WIN : SCREEN_GAME_OVER;
 }
 
@@ -146,20 +149,23 @@ static bool IsFoodCell(CellType c)
     return c == CELL_FOOD || c == CELL_BOOSTER_FOOD;
 }
 
-/* True if moving the head to `next` would hit a wall, an obstacle
- * or the snake's own body. */
-static bool WillCollide(const Game *game, GridPos next)
+/* What moving the head to `next` would hit: a wall, an obstacle, the
+ * snake's own body, or nothing (CRASH_NONE). */
+static CrashCause CheckCollision(const Game *game, GridPos next)
 {
     if (!MapInBounds(&game->map, next.x, next.y)) {
-        return true;                                    /* wall */
+        return CRASH_WALL;
     }
     if (MapGet(&game->map, next.x, next.y) == CELL_OBSTACLE) {
-        return true;                                    /* obstacle */
+        return CRASH_OBSTACLE;
     }
     /* On a normal step the tail moves away, so it does not count.
      * When eating, the tail stays, so it DOES count. */
     bool eating = IsFoodCell(MapGet(&game->map, next.x, next.y));
-    return SnakeOccupies(&game->snake, next, !eating);  /* itself */
+    if (SnakeOccupies(&game->snake, next, !eating)) {
+        return CRASH_SELF;
+    }
+    return CRASH_NONE;
 }
 
 /* Every FOOD_PER_LEVEL food: faster music (= faster snake) and more obstacles. */
@@ -211,6 +217,11 @@ static void EatFood(Game *game, GridPos cell)
  * player can turn away. Without one, the round is lost. */
 static void HandleCollision(Game *game, long halfBeat)
 {
+    /* Remember what was hit, for the red marker and the game over text. */
+    game->crashCell = SnakeNextHead(&game->snake);
+    game->crashCause = CheckCollision(game, game->crashCell);
+    game->crashBeat = game->rhythm.beat;
+
     Boosters *b = &game->boosters;
     if (b->extraLives > 0) {
         b->extraLives--;
@@ -224,17 +235,10 @@ static void HandleCollision(Game *game, long halfBeat)
     EndRound(game, false);
 }
 
-/* One step of the snake. Called by the step scheduler (OnHalfBeat).
- * The movement rules do not know about music at all: the scheduler
- * decides WHEN to step, this function decides WHAT happens. */
-static void SnakeStep(Game *game, long halfBeat)
+/* Moves the snake one cell (the next cell is known to be safe). */
+static void MoveSnake(Game *game, long halfBeat)
 {
     GridPos next = SnakeNextHead(&game->snake);
-    if (WillCollide(game, next)) {
-        HandleCollision(game, halfBeat);
-        return;
-    }
-
     bool eating = IsFoodCell(MapGet(&game->map, next.x, next.y));
     SnakeAdvance(&game->snake, eating);   /* grow by one segment when eating */
 
@@ -245,6 +249,52 @@ static void SnakeStep(Game *game, long halfBeat)
     if (eating) {
         EatFood(game, next);
     }
+}
+
+/* Collision grace: the step is waiting because it would crash.
+ * Called every frame. If the player has turned to a safe direction,
+ * the step happens now (a bit late); if time is up, the crash happens. */
+static void UpdatePendingCrash(Game *game)
+{
+    if (!game->crashPending) {
+        return;
+    }
+    if (CheckCollision(game, SnakeNextHead(&game->snake)) == CRASH_NONE) {
+        game->crashPending = false;
+        MoveSnake(game, game->crashHalfBeat);           /* saved! */
+    } else if (game->rhythm.beat >= game->crashDeadlineBeat) {
+        game->crashPending = false;
+        HandleCollision(game, game->crashHalfBeat);
+    }
+}
+
+/* One step of the snake. Called by the step scheduler (OnHalfBeat).
+ * The movement rules do not know about music at all: the scheduler
+ * decides WHEN to step, this function decides WHAT happens. */
+static void SnakeStep(Game *game, long halfBeat)
+{
+    if (game->crashPending) {
+        /* Safety net: the grace time is always shorter than a step, but
+         * at a very low frame rate the next step can arrive first. */
+        game->crashPending = false;
+        HandleCollision(game, game->crashHalfBeat);
+        return;
+    }
+    if (CheckCollision(game, SnakeNextHead(&game->snake)) == CRASH_NONE) {
+        MoveSnake(game, halfBeat);
+        return;
+    }
+
+    /* The step would crash: wait a short moment for a saving turn.
+     * The grace is at most 40 % of a step, so it ends before the next one. */
+    double stepBeats = BoosterSpeedActive(&game->boosters, halfBeat / 2.0) ? 0.5 : 1.0;
+    double graceBeats = COLLISION_GRACE_MS / 1000.0 * game->rhythm.bpm / 60.0;
+    if (graceBeats > 0.4 * stepBeats) {
+        graceBeats = 0.4 * stepBeats;
+    }
+    game->crashPending = true;
+    game->crashHalfBeat = halfBeat;
+    game->crashDeadlineBeat = game->rhythm.beat + graceBeats;
 }
 
 /* Called once for every half beat (h = 0, 1, 2, ... ; even = on the beat).
@@ -288,5 +338,9 @@ void GameplayUpdate(Game *game)
     RhythmUpdateClock(&game->rhythm, AudioMusicBeat(&game->audio),
                       AudioMusicClockOk(&game->audio), GetFrameTime());
     HandleDirectionInput(game);
+    if (game->screen != SCREEN_PLAYING) {
+        return;                                 /* paused by P / ESC */
+    }
+    UpdatePendingCrash(game);
     RunStepScheduler(game);
 }

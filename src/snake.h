@@ -18,6 +18,8 @@
 
 #include <stdbool.h>
 
+#define SNAKE_TURN_QUEUE 2  /* turns that can be pressed ahead of the steps */
+
 /* A cell coordinate on the grid (not pixels). */
 typedef struct {
     int x;
@@ -37,7 +39,12 @@ typedef struct {
     int head;            /* index of the head inside `body` */
     int length;          /* number of segments currently in use */
     Direction dir;       /* direction of the last step taken */
-    Direction nextDir;   /* direction requested by the player for the next step */
+    Direction nextDir;   /* direction of the next step (= turnQueue[0], or dir) */
+    /* Turns pressed but not yet taken, oldest first. Two quick presses
+     * (e.g. W then A for a U-turn) are both kept and used on the next
+     * two steps, instead of the second press overwriting the first. */
+    Direction turnQueue[SNAKE_TURN_QUEUE];
+    int queuedTurns;
 } Snake;
 
 /* Allocates the body and places a straight snake whose head is at `start`,
@@ -51,8 +58,10 @@ void SnakeDestroy(Snake *snake);
 /* Segment i of the body, 0 = head, length-1 = tail. */
 GridPos SnakeSegment(const Snake *snake, int i);
 
-/* Requests a new direction. A 180-degree turn (e.g. LEFT while moving
- * RIGHT) is ignored, because it would make the head hit the neck. */
+/* Requests a new direction (added to the turn queue). A 180-degree turn
+ * (e.g. LEFT while moving RIGHT) is ignored, because it would make the
+ * head hit the neck. Pressing the opposite of a queued turn replaces it
+ * (the player changed their mind before the step happened). */
 void SnakeSetDirection(Snake *snake, Direction dir);
 
 /* Where the head will be after the next step (uses nextDir). */

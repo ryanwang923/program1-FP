@@ -268,6 +268,12 @@ static void ChooseMenuOption(Game *game)
 
 void ScreensUpdateRoundEnd(Game *game)
 {
+    /* Right after the round ends, throw away the queued keys: they were
+     * meant for the snake, not for this menu. */
+    if (GetTime() - game->roundEndTime < MENU_INPUT_DELAY_S) {
+        while (GetKeyPressed() != 0) { }
+        return;
+    }
     int key = GetKeyPressed();
     while (key != 0) {
         switch (key) {
@@ -301,7 +307,14 @@ void ScreensDrawRoundEnd(const Game *game)
     bool won = (game->screen == SCREEN_WIN);
     DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(BLACK, 0.7f));
     const Rhythm *r = &game->rhythm;
-    DrawCentered(won ? "YOU WIN!" : "GAME OVER", 130, 72, won ? GOLD : RED);
+    DrawCentered(won ? "YOU WIN!" : "GAME OVER", 110, 72, won ? GOLD : RED);
+    if (!won) {
+        const char *cause = "";
+        if (game->crashCause == CRASH_WALL)     cause = "You hit the wall";
+        if (game->crashCause == CRASH_OBSTACLE) cause = "You hit an obstacle";
+        if (game->crashCause == CRASH_SELF)     cause = "You bit yourself";
+        DrawCentered(cause, 188, 24, COLOR_DIM_TEXT);
+    }
     DrawCentered(TextFormat("SCORE  %d", game->score), 225, 40, RAYWHITE);
     if (game->newHighScore) {
         DrawCentered("NEW HIGH SCORE!", 355, 28, GOLD);

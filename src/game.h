@@ -42,6 +42,14 @@ typedef enum {
     SCREEN_GOODBYE          /* web only: shown after choosing Quit */
 } GameScreen;
 
+/* What the snake hit (shown on the game over screen). */
+typedef enum {
+    CRASH_NONE = 0,
+    CRASH_WALL,
+    CRASH_OBSTACLE,
+    CRASH_SELF
+} CrashCause;
+
 #define MAP_INPUT_DIGITS 2  /* sizes are 5..40, so two digits are enough */
 
 /* State of the map size input screen. */
@@ -81,6 +89,15 @@ typedef struct {
     double lastStepBeat;    /* beat of the last snake step (for smooth movement) */
     float lastStepDuration; /* beats per step at that time: 1, or 0.5 with speed */
     bool lastStepGrew;      /* the last step ate food (the tail did not move) */
+
+    /* Collision grace (see COLLISION_GRACE_MS) and crash display */
+    bool crashPending;        /* the next step would crash; waiting for a turn */
+    double crashDeadlineBeat; /* if no safe turn by this beat, the crash happens */
+    long crashHalfBeat;       /* half beat of the step that is waiting */
+    CrashCause crashCause;    /* what was hit last (CRASH_NONE = nothing yet) */
+    GridPos crashCell;        /* the cell that was hit (may be outside the map) */
+    double crashBeat;         /* when it was hit (for the flash) */
+    double roundEndTime;      /* GetTime() when the round ended (menu input delay) */
 
     /* Layout, recomputed whenever the map size changes */
     int cellSize;       /* size of one grid cell in pixels */
