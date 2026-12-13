@@ -555,38 +555,122 @@ static void DrawBanners(const Game *game)
     }
 }
 
-/* Rhythm-game style beat bar at the bottom: ticks slide towards the
- * centre marker and reach it exactly on the beat. Press on the beat! */
+/* ---------- Beat bar ----------
+ * Rhythm-game style bar at the bottom of the screen. Notes slide in from
+ * both sides and meet the centre ring exactly on the beat: press a key
+ * then. The green / gold zones around the ring are the GOOD / PERFECT
+ * timing windows, drawn to scale (they widen as the music gets faster,
+ * because the notes then travel more pixels per millisecond). */
+#define BEAT_BAR_SPACING   120.0f   /* pixels a note travels per beat */
+#define BEAT_BAR_AHEAD     3.4f     /* how many beats ahead are visible */
+#define COLOR_TRACK        (Color){ 18, 22, 34, 235 }
+#define COLOR_NOTE         (Color){ 225, 235, 255, 255 }
+
+/* One note: a diamond with a soft halo and a bright core. */
+static void DrawBeatNote(Vector2 c, float r, Color color, float alpha)
+{
+    DrawCircleV(c, r * 2.0f, Fade(color, 0.10f * alpha));
+    DrawPoly(c, 4, r, 0.0f, Fade(color, alpha));
+    DrawPoly(c, 4, r * 0.45f, 0.0f, Fade(RAYWHITE, 0.85f * alpha));
+}
+
+/* The notes for the next few beats (plus half beats while Speed is on).
+ * Every 4th beat (the first beat of a bar) is a bigger, green note. */
+static void DrawBeatNotes(const Game *game, float cx, float y, bool speed)
+{
+    double beat = game->rhythm.beat;
+    long first = (long)floor(beat);
+    for (long k = first; k <= first + 4; k++) {
+        for (int half = 0; half < 2; half++) {
+            if (half == 1 && !speed) continue;
+            double t = k + 0.5 * half - beat;       /* beats until this note */
+            if (t < 0.0 || t > BEAT_BAR_AHEAD) continue;
+
+            float ft = (float)t;
+            float alpha = fminf(1.0f, (BEAT_BAR_AHEAD - ft) / 0.7f);  /* fade in at the edges */
+            float r = 6.0f + 4.0f * (1.0f - ft / BEAT_BAR_AHEAD);     /* grow when close */
+            Color color = COLOR_NOTE;
+            if (half) {
+                color = COLOR_BOOSTER;              /* Speed half-beat step */
+                r *= 0.65f;
+            } else if (k % 4 == 0) {
+                color = COLOR_SNAKE_HEAD;           /* first beat of a bar */
+                r *= 1.3f;
+            }
+            float dx = ft * BEAT_BAR_SPACING;
+            DrawBeatNote((Vector2){ cx - dx, y }, r, color, alpha);
+            DrawBeatNote((Vector2){ cx + dx, y }, r, color, alpha);
+        }
+    }
+}
+
+/* Centre ring, the burst when a beat passes, and the flash of a tap. */
+static void DrawBeatReceptor(const Game *game, float cx, float y, bool speed)
+{
+    double beat = game->rhythm.beat;
+    float pulse = RhythmPulse(&game->rhythm);
+    Vector2 c = { cx, y };
+
+    Color accent = COLOR_SNAKE_HEAD;
+    if (RhythmMultiplier(&game->rhythm) >= 4) accent = COLOR_BOOSTER;   /* hot combo */
+    if (speed) accent = COLOR_GLOW_SPEED;
+
+    /* A ring that grows and fades just after every beat. */
+    float since = (float)(beat - floor(beat));
+    if (beat >= 0.0 && since < 0.5f) {
+        float k = since / 0.5f;
+        float rad = 16.0f + 26.0f * k;
+        DrawRing(c, rad - 2.0f, rad, 0, 360, 40, Fade(accent, 0.6f * (1.0f - k)));
+    }
+
+    /* Tap feedback: a thick ring in the judgement's colour. */
+    double age = beat - game->lastJudgementBeat;
+    if (game->lastJudgement != JUDGE_NONE && age >= 0.0 && age < 0.6) {
+        Color jc = COLOR_FOOD;                                      /* MISS */
+        if (game->lastJudgement == JUDGE_PERFECT) jc = COLOR_BOOSTER;
+        if (game->lastJudgement == JUDGE_GOOD)    jc = COLOR_SNAKE_HEAD;
+        float k = (float)(age / 0.6);
+        float rad = 18.0f + 22.0f * k;
+        DrawCircleV(c, rad, Fade(jc, 0.18f * (1.0f - k)));
+        DrawRing(c, rad - 4.0f * (1.0f - k) - 1.0f, rad, 0, 360, 40, Fade(jc, 1.0f - k));
+    }
+
+    /* The ring itself, beating with the music. */
+    DrawCircleV(c, 24.0f + 6.0f * pulse, Fade(accent, 0.10f + 0.15f * pulse));
+    DrawRing(c, 13.0f + 3.0f * pulse, 16.0f + 4.0f * pulse, 0, 360, 40, accent);
+    DrawCircleV(c, 5.0f + 4.0f * pulse, Fade(accent, 0.5f + 0.5f * pulse));
+}
+
 static void DrawBeatBar(const Game *game)
 {
     double beat = game->rhythm.beat;
-    float centerX = SCREEN_WIDTH / 2.0f;
+    float cx = SCREEN_WIDTH / 2.0f;
     float y = SCREEN_HEIGHT - FOOTER_HEIGHT / 2.0f;
-    float spacing = 130.0f;     /* pixels per beat */
     bool speed = BoosterSpeedActive(&game->boosters, beat);
+    float pulse = RhythmPulse(&game->rhythm);
 
-    DrawLineEx((Vector2){ centerX - 3.2f * spacing, y }, (Vector2){ centerX + 3.2f * spacing, y },
-               2.0f, COLOR_BAR_BACK);
+    /* Track: a rounded panel with an outline that flashes on the beat. */
+    float halfW = BEAT_BAR_AHEAD * BEAT_BAR_SPACING + 22.0f;
+    Rectangle track = { cx - halfW, y - 17.0f, 2.0f * halfW, 34.0f };
+    DrawRectangleRounded(track, 1.0f, 16, COLOR_TRACK);
+    DrawRectangleRoundedLinesEx(track, 1.0f, 16, 1.5f, Fade(COLOR_SNAKE_HEAD, 0.2f + 0.4f * pulse));
+    DrawLineEx((Vector2){ track.x + 18.0f, y }, (Vector2){ track.x + track.width - 18.0f, y },
+               1.0f, Fade(COLOR_LABEL, 0.25f));
 
-    /* Ticks for the next few beats (and half beats while speed is on). */
-    long first = (long)floor(beat);
-    for (long k = first; k <= first + 3; k++) {
-        for (int half = 0; half < 2; half++) {
-            if (half == 1 && !speed) continue;
-            double t = k + 0.5 * half - beat;           /* beats until this tick */
-            if (t < -0.05 || t > 3.0) continue;
-            float dx = (float)t * spacing;
-            float h = half ? 10.0f : 18.0f;
-            Color c = Fade(half ? COLOR_BOOSTER : RAYWHITE, 1.0f - (float)t / 3.0f);
-            DrawRectangleRec((Rectangle){ centerX - dx - 3, y - h, 6, 2 * h }, c);
-            DrawRectangleRec((Rectangle){ centerX + dx - 3, y - h, 6, 2 * h }, c);
-        }
+    /* Timing windows to scale: px per ms = px per beat * beats per ms. */
+    float pxPerMs = BEAT_BAR_SPACING * game->rhythm.bpm / 60000.0f;
+    float good = GOOD_WINDOW_MS * pxPerMs, perfect = PERFECT_WINDOW_MS * pxPerMs;
+    DrawRectangleRounded((Rectangle){ cx - good, y - 12.0f, 2.0f * good, 24.0f }, 0.6f, 8,
+                         Fade(COLOR_SNAKE_HEAD, 0.14f));
+    DrawRectangleRounded((Rectangle){ cx - perfect, y - 12.0f, 2.0f * perfect, 24.0f }, 0.6f, 8,
+                         Fade(COLOR_BOOSTER, 0.22f));
+    for (int side = -1; side <= 1; side += 2) {     /* edges of the GOOD window */
+        DrawRectangleRec((Rectangle){ cx + side * good - 1.0f, y - 13.0f, 2.0f, 26.0f },
+                         Fade(COLOR_SNAKE_HEAD, 0.55f));
     }
 
-    /* Centre marker pulses on the beat. */
-    float pulse = RhythmPulse(&game->rhythm);
-    DrawCircleLinesV((Vector2){ centerX, y }, 16.0f + 6.0f * pulse, COLOR_SNAKE_HEAD);
-    DrawCircleV((Vector2){ centerX, y }, 6.0f + 6.0f * pulse, Fade(COLOR_SNAKE_HEAD, 0.4f + 0.6f * pulse));
+    DrawBeatNotes(game, cx, y, speed);
+    DrawBeatReceptor(game, cx, y, speed);
 }
 /* A frame around the board that flashes on every beat. */
 static void DrawBeatFrame(const Game *game)

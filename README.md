@@ -83,7 +83,7 @@ chosen with `rand() % 3`**:
 
 | Booster | Effect |
 |---|---|
-| **Speed** | For 8 beats the snake takes **two steps per beat** — one on the beat and one exactly on the half beat. The music does not change, so the snake simply moves on 8th notes. Extra ticks appear on the beat bar. |
+| **Speed** | For 8 beats the snake takes **two steps per beat** — one on the beat and one exactly on the half beat. The music does not change, so the snake simply moves on 8th notes. Extra gold notes appear on the beat bar. |
 | **Size Reducer** | Removes 3 segments from the tail (never shorter than 2). |
 | **Extra Life** | +1 life (max 3, shown as hearts). A collision uses a life instead of ending the game; the step is cancelled and the snake blinks for 2 beats so you can turn away. |
 
@@ -110,7 +110,7 @@ chosen with `rand() % 3`**:
   cause is shown.
 - **Synthesized sound effects** for eating (a "twinkle" chime with the
   stars), boosters, level-up, lost lives, crashes and winning. PERFECT and
-  GOOD taps get a short, low percussion hit (low tom / wooden knock), like a
+  GOOD taps get a short, low percussion tick (clave / wooden knock), like a
   rhythm game.
 - **Glowing snake and dynamic lighting:** the snake is the only light in a
   dark arena. Its equal-width body glows (warm orange, cyan during Speed),
@@ -128,8 +128,12 @@ chosen with `rand() % 3`**:
   food is eaten.
 - **Game feel:** smooth (eased) movement between cells; shiny apples,
   spinning gems and five kinds of obstacles (all drawn in code); particle
-  bursts, screen shake, flashing board frame, rhythm-game beat bar; a
-  readable TrueType font.
+  bursts, screen shake, flashing board frame; a readable TrueType font.
+- **Rhythm-game beat bar:** glowing diamond notes slide in from both sides
+  and meet a pulsing ring exactly on the beat (bigger green notes mark the
+  first beat of each bar; gold half-beat notes while Speed is on). The GOOD
+  and PERFECT timing windows are drawn to scale around the ring, a ring
+  bursts out on every beat, and each tap flashes in its judgement colour.
 - **Audio calibration** (`[` / `]`) for speaker / browser delay.
 - **High score** saved to a file (desktop) or `localStorage` (web).
 - **Pause menu**, count-in, judgement / booster / level-up banners.

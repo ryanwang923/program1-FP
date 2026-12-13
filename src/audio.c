@@ -311,12 +311,12 @@ static Sound BuildSfx(SfxId id)
             used = 0.30f;
             break;
         case SFX_TAP_PERFECT:
-            /* Like a low tom hit: a click of noise for the attack, a deep
-             * tone (around D4) and an octave below it for body. */
+            /* Like a low clave / tom tick: a click of noise and a short
+             * mid tone (around C5) with a little body underneath. */
             AddTone(mix, frames, 0.0f, 0.012f, 0, 0, 0.14f, WAVE_NOISE);
-            AddTone(mix, frames, 0.0f, 0.10f, 300, 250, 0.28f, WAVE_SINE);
-            AddTone(mix, frames, 0.0f, 0.09f, 150, 125, 0.16f, WAVE_SINE);
-            used = 0.10f;
+            AddTone(mix, frames, 0.0f, 0.07f, 560, 500, 0.22f, WAVE_SINE);
+            AddTone(mix, frames, 0.0f, 0.06f, 280, 250, 0.10f, WAVE_SINE);
+            used = 0.07f;
             break;
         case SFX_TAP_GOOD:
             /* Softer and lower, like a wooden knock. */
