@@ -41,11 +41,16 @@ Show each rule in code and then in the game:
    free, and `MapIsConnected` (breadth-first search) rejects obstacles that
    would split the map.
 4. **WASD** — `gameplay.c` → `HandleDirectionInput`; `snake.c` →
-   `SnakeSetDirection` ignores a 180° turn.
+   `SnakeSetDirection` ignores a 180° turn and keeps up to two turns in a
+   queue (`turnQueue`), so a quick W-then-A U-turn works.
 5. **Grow by one** — `SnakeStep` calls `SnakeAdvance(snake, eating)`.
-6. **Collisions** — `WillCollide`: wall, obstacle, body. Explain the tail rule
-   (the tail moves away, unless the snake is eating).
-7. **Win** — `ComputeFoodTarget` and `EatFood`.
+6. **Collisions** — `CheckCollision` returns what would be hit: wall,
+   obstacle, body. Explain the tail rule (the tail moves away, unless the
+   snake is eating). Then the collision grace: `SnakeStep` sets
+   `crashPending`, `UpdatePendingCrash` either moves (a safe turn arrived) or
+   crashes after `COLLISION_GRACE_MS`.
+7. **Win** — `ComputeLevelsToWin` and `EatFood`: 3 food per level, win after
+   the last level; the snake keeps its length between levels.
 8. **New game / quit** — `ScreensUpdateRoundEnd` / `ChooseMenuOption`.
 
 ## 4:40 – 6:00 Booster system (20 %)
@@ -72,14 +77,18 @@ Show each rule in code and then in the game:
   per beat, combo multiplier.
 - **Levels** — `LevelUp`: +10 BPM, more obstacles.
 - **Game feel** — `draw.c` → `StepProgress` / `PreviousCell` (smooth movement
-  from the ring buffer), `effects.c` (particles, shake via `Camera2D`),
-  beat bar `DrawBeatBar`.
+  from the ring buffer), `DrawTaper` (tapered body from two triangles),
+  `sprites.c` (apple / gem / stone built from shapes), `effects.c`
+  (particles, shake via `Camera2D`), beat bar `DrawBeatBar`.
+- **Font** — `ui_text.c`: TrueType font loaded at two sizes, stored in the
+  `Game` struct (no globals).
 - **Tests** — run `mingw32-make test`.
 
 ## 8:30 – 9:30 Live change (required)
 1. Open `src/config.h`.
 2. Change one value, e.g. `BASE_BPM` from `100.0f` to `140.0f`
-   (or `SPEED_BOOST_BEATS` 8 → 16, or `SIZE_REDUCER_AMOUNT` 3 → 6).
+   (or `FOOD_PER_LEVEL` 3 → 1 to level up on every food,
+   `SPEED_BOOST_BEATS` 8 → 16, or `SIZE_REDUCER_AMOUNT` 3 → 6).
 3. Run `mingw32-make run` — the snake (and the music) is now faster.
 
 ## 9:30 – 10:00 AI usage
@@ -100,5 +109,7 @@ Show each rule in code and then in the game:
 - *How does the snake stay in sync with the music?* The synthesizer counts
   beats as it generates samples; the game reads that position (minus the
   buffered delay) instead of using its own timer.
+- *Why the collision grace?* A turn pressed a little after the step would
+  otherwise only count on the next beat, after the snake already crashed.
 - *What happens if the map is almost full when spawning?* The random guesses
   fail, so `SpawnFindFreeCell` counts the free cells and picks one with `rand()`.

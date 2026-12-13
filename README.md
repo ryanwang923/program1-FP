@@ -26,9 +26,11 @@ Written in C with [raylib](https://www.raylib.com/), playable in the browser
 4. Steer with **W A S D**. Every press is also a **tap**: press on the kick drum
    for PERFECT / GOOD and a growing combo. Turning always works — timing only
    changes your score.
-5. Eat **red food** to grow. Eat the **yellow diamond** for a random booster.
-6. Eat the target amount of food to **win**. Hitting a wall, an obstacle or
-   yourself ends the game, unless you hold an extra life.
+5. Eat **apples** to grow. Eat the **golden gem** for a random booster.
+6. Every **3 food clears a level**: the music (and the snake) gets faster,
+   and the snake keeps its length. Clear all levels (5 on normal maps) to
+   **win**. Hitting a wall, an obstacle or yourself ends the game, unless you
+   hold an extra life.
 7. Afterwards choose **New Game** or **Quit**.
 
 ### Controls
@@ -58,8 +60,9 @@ Written in C with [raylib](https://www.raylib.com/), playable in the browser
 - The snake grows **one segment per food**.
 - Hitting a **wall, an obstacle or itself ends the game** (unless an Extra Life
   is available).
-- **Win condition:** eat `clamp(cells / 15, 5, 20)` food (e.g. 5 × 5 → 5,
-  20 × 15 → 20).
+- **Win condition:** clear `LEVELS_TO_WIN` (5) levels of 3 food each. Small
+  maps need fewer levels, so the snake never has to fill more than a quarter
+  of the map: 5 × 5 → 2 levels (6 food), 10 × 10 → 5 levels (15 food).
 - After a round: **New Game** (back to the map size screen) or **Quit**
   (closes the window; on the web a goodbye screen is shown).
 
@@ -80,13 +83,19 @@ chosen with `rand() % 3`**:
 - **Real-time music synthesizer** (no audio files): kick, snare, hi-hat,
   bass and arpeggio over an Am–F–C–G loop, generated sample by sample. The
   music counts time in beats, so tempo changes are seamless.
-- **Level system:** every 4 food → next level, +10 BPM (faster snake, up to
-  150 BPM) and 2 more obstacles.
+- **Level system:** every 3 food → next level, +10 BPM (faster snake, up to
+  150 BPM) and 2 more obstacles; the snake keeps its length.
+- **Fair collisions:** when the next step would crash, the snake waits up to
+  150 ms (`COLLISION_GRACE_MS`) for a saving turn. Two quick turns are both
+  remembered (turn queue). After a crash the hit cell is marked in red and the
+  cause is shown.
 - **Synthesized sound effects** for eating, boosters, perfect taps, level-up,
   lost lives, crashes and winning.
-- **Game feel:** smooth (eased) movement between cells, head with eyes that
-  swells on the beat, pulsing food, spinning booster food, particle bursts,
-  screen shake, flashing board frame, rhythm-game beat bar.
+- **Game feel:** smooth (eased) movement between cells; snake with shadow,
+  outline, taper, pattern and a head that blinks and flicks its tongue on the
+  beat; shiny apples, spinning gems and cracked stone blocks (all drawn in
+  code); particle bursts, screen shake, flashing board frame, rhythm-game
+  beat bar; a readable TrueType font.
 - **Audio calibration** (`[` / `]`) for speaker / browser delay.
 - **High score** saved to a file (desktop) or `localStorage` (web).
 - **Pause menu**, count-in, judgement / booster / level-up banners.
@@ -143,7 +152,10 @@ src/
   audio.c/.h   music synthesizer (AudioStream) + sound effects
   effects.c/.h particles and screen shake
   draw.c/.h    board, snake, HUD and beat bar drawing
+  sprites.c/.h apple, gem and stone drawings (made from shapes)
+  ui_text.c/.h text drawing with the TrueType font
   storage.c/.h high score (file / localStorage)
+assets/fonts/   Liberation Sans Bold + its licence (SIL OFL 1.1)
 web/shell.html  web page around the game (click to start)
 tests/          automated logic tests
 ```
@@ -166,6 +178,8 @@ for example:
 | Constant | Default | Meaning |
 |---|---|---|
 | `BASE_BPM` | 100 | tempo of level 1 = snake steps per minute |
+| `FOOD_PER_LEVEL` | 3 | food needed to clear a level |
+| `LEVELS_TO_WIN` | 5 | levels to clear for a win |
 | `SPEED_BOOST_BEATS` | 8 | how long the Speed Booster lasts |
 | `SIZE_REDUCER_AMOUNT` | 3 | segments removed by the Size Reducer |
 | `BOOSTER_FOOD_CHANCE` | 30 | % of food that is booster food |
@@ -193,8 +207,9 @@ pair programmer through Claude Code.
   (`mingw32-make test`). The beat timing was measured by logging each step:
   steps happened every 0.600 s at 100 BPM, within ±25 ms of the music.
   Bugs found this way and fixed include missed quick key taps
-  (`IsKeyPressed` → `GetKeyPressed` queue) and uninitialised ring buffer slots
-  in the movement animation.
+  (`IsKeyPressed` → `GetKeyPressed` queue), uninitialised ring buffer slots
+  in the movement animation, and the end menu selection being moved by keys
+  pressed while dying.
 - **Design decisions** (rhythm mechanic, the Speed Booster on half beats,
   extra-life freeze, map connectivity check, no audio callback to avoid
   globals) were proposed in discussion with the AI and approved by the author.
@@ -203,4 +218,6 @@ pair programmer through Claude Code.
 ## Credits
 - [raylib](https://www.raylib.com/) by Ramon Santamaria (zlib license).
 - [Emscripten](https://emscripten.org/) for the web build.
+- Font: [Liberation Sans](https://github.com/liberationfonts/liberation-fonts)
+  Bold by Red Hat, SIL Open Font License 1.1 (`assets/fonts`).
 - All music and sound effects are generated by the game's own code.
