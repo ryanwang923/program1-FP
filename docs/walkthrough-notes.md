@@ -71,9 +71,9 @@ Show each rule in code and then in the game:
   `songs.c`: `SongTriggerSixteenth` plays the kick on every beat, then calls
   `NormalSongStep` / `InfiniteSongStep` / `HardcoreSongStep` (chosen by
   `audio->song`, set in `AudioMusicStart`), which read the song's note
-  tables. `SongSynthSample` turns the voices into waves (saw, square,
-  marimba = sine + 4th harmonic) and mixes them; `PumpGain` is the EDM
-  "side-chain pump" of the normal song.
+  tables. `SongSynthSample` turns the voices into waves (sine, saw,
+  triangle, square) and mixes them; `Drive` adds distortion to the boss
+  song, the lo-fi song gets an electric-piano tremolo and vinyl crackle.
 - **Sound effects** — `BuildSfx` builds one set per song at startup
   (`FillNormalSfx` / `FillInfiniteSfx` / `FillHardcoreSfx`);
   `AudioPlaySfx` plays the set of the current song.
@@ -84,7 +84,7 @@ Show each rule in code and then in the game:
 - **Judgement** — `RhythmJudge`: PERFECT / GOOD / MISS windows, one judgement
   per beat, combo multiplier.
 - **Modes** — `Game.mode` (`GameMode`: Normal / Infinite / Hard Core, set by
-  the end menu or M on the map screen). For the endless modes
+  the mode buttons on the start screen, M, or the end menu). For the endless modes
   (`GameIsEndless`) `GameplayStartRound` sets `levelsToWin = 0` ("no target"),
   `EatFood` only wins when there is a target, and `LevelUp` skips the
   `MAX_BPM` limit; Hard Core adds `HARDCORE_BPM_PER_LEVEL` (+35) per level. `SpawnObstacleCount` caps obstacles at

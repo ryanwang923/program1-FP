@@ -37,10 +37,68 @@ static void DrawCentered(const Game *game, const char *text, int y, int size, Co
     UiDrawTextCentered(&game->text, text, (float)y, (float)size, color);
 }
 
+/* ---------- Layout of the start screen ----------
+ *   left:   "1. MODE"      three mode buttons
+ *   middle: description of the mode under the mouse (or the chosen one)
+ *   right:  "2. MAP SIZE"  width x height fields and a START button */
+#define MODE_TOP        150.0f      /* y of the first mode button */
+#define MODE_STEP       44.0f       /* distance between mode buttons */
+
 /* Screen rectangle of input field 0 (width) or 1 (height). */
 static Rectangle FieldRect(int index)
 {
-    return (Rectangle){ SCREEN_WIDTH / 2.0f - 160 + index * 180, 190, 140, 70 };
+    return (Rectangle){ 660.0f + index * 140.0f, 166, 110, 64 };
+}
+
+static Rectangle StartButtonRect(void)
+{
+    return (Rectangle){ 660, 240, 250, 40 };
+}
+
+/* Screen rectangle of the button of mode `index` (GameMode order). */
+static Rectangle ModeButtonRect(int index)
+{
+    return (Rectangle){ 60, MODE_TOP + index * MODE_STEP, 230, 38 };
+}
+
+/* Colour that stands for each mode in menus and labels. */
+static Color ModeColor(GameMode mode)
+{
+    if (mode == MODE_INFINITE) return COLOR_BOOSTER_TEXT;
+    if (mode == MODE_HARDCORE) return COLOR_LIFE_TEXT;
+    return COLOR_TITLE;
+}
+
+/* Name of a mode as written on its button. */
+static const char *ModeButtonText(GameMode mode)
+{
+    if (mode == MODE_INFINITE) return "Infinite Version";
+    if (mode == MODE_HARDCORE) return "Hard Core";
+    return "Normal";
+}
+
+/* True if the mouse is over `r`. */
+static bool MouseOver(Rectangle r)
+{
+    return CheckCollisionPointRec(GetMousePosition(), r);
+}
+
+/* A clickable button: rounded box, brighter when highlighted. */
+static void DrawButton(const Game *game, Rectangle r, const char *text, float size,
+                       bool highlighted, Color accent)
+{
+    DrawRectangleRounded(r, 0.35f, 8, highlighted ? Fade(accent, 0.28f) : COLOR_FIELD);
+    DrawRectangleRoundedLinesEx(r, 0.35f, 8, highlighted ? 2.5f : 1.5f,
+                                highlighted ? accent : Fade(COLOR_DIM_TEXT, 0.5f));
+    float w = UiMeasureText(&game->text, text, size);
+    UiDrawText(&game->text, text, r.x + (r.width - w) / 2, r.y + (r.height - size) / 2 - 1,
+               size, highlighted ? RAYWHITE : COLOR_DIM_TEXT);
+}
+
+/* Shows the pointing-hand cursor while the mouse is over a button. */
+static void UpdateCursor(bool overButton)
+{
+    SetMouseCursor(overButton ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
 }
 
 /* ---------- Audio offset calibration ---------- */
@@ -163,6 +221,7 @@ void ScreensUpdateMapInput(Game *game)
                 len = (int)strlen(field);
                 break;
             case KEY_ENTER: case KEY_KP_ENTER:
+                UpdateCursor(false);
                 ConfirmMapInput(game);
                 return;
             case KEY_LEFT_BRACKET: case KEY_RIGHT_BRACKET:
@@ -178,15 +237,33 @@ void ScreensUpdateMapInput(Game *game)
         key = GetKeyPressed();
     }
 
-    /* Clicking a field selects it. */
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-        for (int i = 0; i < 2; i++) {
-            if (CheckCollisionPointRec(GetMousePosition(), FieldRect(i))) {
+    /* Mouse: click a mode button, a field, or START. */
+    bool click = IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+    bool overButton = false;
+    for (int i = 0; i < MODE_COUNT; i++) {
+        if (MouseOver(ModeButtonRect(i))) {
+            overButton = true;
+            if (click) game->mode = (GameMode)i;
+        }
+    }
+    for (int i = 0; i < 2; i++) {
+        if (MouseOver(FieldRect(i))) {
+            overButton = true;
+            if (click) {
                 in->active = i;
                 in->replaceOnType = true;
             }
         }
     }
+    if (MouseOver(StartButtonRect())) {
+        overButton = true;
+        if (click) {
+            UpdateCursor(false);
+            ConfirmMapInput(game);
+            return;
+        }
+    }
+    UpdateCursor(overButton);
 }
 
 static void DrawField(const Game *game, int index, const char *label)
@@ -206,8 +283,8 @@ static void DrawField(const Game *game, int index, const char *label)
         DrawRectangle((int)(r.x + (r.width + w) / 2) + 4, (int)r.y + 16, 3, 40, RAYWHITE);
     }
 
-    float lw = UiMeasureText(ui, label, 22);
-    UiDrawText(ui, label, r.x + (r.width - lw) / 2, r.y - 32, 22, COLOR_DIM_TEXT);
+    float lw = UiMeasureText(ui, label, 17);
+    UiDrawText(ui, label, r.x + (r.width - lw) / 2, r.y - 22, 17, COLOR_DIM_TEXT);
 }
 
 /* One line of text at (x, y) in the guide panel. */
@@ -280,36 +357,73 @@ static void DrawGuide(const Game *game, float top)
     GuideText(game, goal, rx - 22, y + 104, 17, goalColor);
 }
 
+/* The panel next to the mode buttons: what makes a mode special.
+ * Shows the mode under the mouse, or the chosen mode. */
+static void DrawModeDescription(const Game *game, GameMode mode)
+{
+    Rectangle panel = { 310, MODE_TOP, 320, 2 * MODE_STEP + 38 };
+    Color accent = ModeColor(mode);
+    DrawRectangleRounded(panel, 0.12f, 8, COLOR_PANEL);
+    DrawRectangleRoundedLinesEx(panel, 0.12f, 8, 1.5f, Fade(accent, 0.6f));
+
+    const char *lines[3];
+    if (mode == MODE_INFINITE) {
+        lines[0] = "Catchy pop song, beat easy to hear";
+        lines[1] = TextFormat("+%.0f BPM every level, no limit", BPM_PER_LEVEL);
+        lines[2] = "Endless: no last level";
+    } else if (mode == MODE_HARDCORE) {
+        lines[0] = "Boss-battle music";
+        lines[1] = TextFormat("+%.0f BPM every level!", HARDCORE_BPM_PER_LEVEL);
+        lines[2] = "Endless, for rhythm experts";
+    } else {
+        lines[0] = "Relaxing, laid-back music";
+        lines[1] = TextFormat("+%.0f BPM per level (max %.0f)", BPM_PER_LEVEL, MAX_BPM);
+        lines[2] = "Clear every level to WIN";
+    }
+    float x = panel.x + 16, y = panel.y + 10;
+    UiDrawText(&game->text, ModeButtonText(mode), x, y, 21, accent);
+    for (int i = 0; i < 3; i++) {
+        UiDrawText(&game->text, lines[i], x, y + 32 + i * 25, 17, i == 1 ? RAYWHITE : COLOR_DIM_TEXT);
+    }
+}
+
 void ScreensDrawMapInput(const Game *game)
 {
     const MapInput *in = &game->mapInput;
-    DrawCentered(game, "RHYTHM SNAKE", 34, 64, COLOR_TITLE);
-    DrawCentered(game, "Move to the beat. Eat. Grow. Survive.", 100, 20, COLOR_DIM_TEXT);
-    const char *modeLine = "Mode: NORMAL   (M: change mode)";
-    Color modeColor = RAYWHITE;
-    if (game->mode == MODE_INFINITE) {
-        modeLine = "Mode: INFINITE VERSION   (M: change mode)";
-        modeColor = COLOR_BOOSTER_TEXT;
-    } else if (game->mode == MODE_HARDCORE) {
-        modeLine = "Mode: HARD CORE   (M: change mode)";
-        modeColor = COLOR_LIFE_TEXT;
-    }
-    DrawCentered(game, modeLine, 128, 18, modeColor);
+    DrawCentered(game, "RHYTHM SNAKE", 26, 60, COLOR_TITLE);
+    DrawCentered(game, "Move to the beat. Eat. Grow. Survive.", 88, 20, COLOR_DIM_TEXT);
 
+    /* 1. Mode: buttons on the left, description in the middle. */
+    UiDrawText(&game->text, "1. CHOOSE A MODE  (click or M)", 60, 116, 17, COLOR_DIM_TEXT);
+    GameMode shown = game->mode;
+    for (int i = 0; i < MODE_COUNT; i++) {
+        Rectangle r = ModeButtonRect(i);
+        bool chosen = (game->mode == (GameMode)i);
+        if (MouseOver(r)) shown = (GameMode)i;      /* hover: show its description */
+        DrawButton(game, r, ModeButtonText((GameMode)i), 20, chosen || MouseOver(r),
+                   ModeColor((GameMode)i));
+        if (chosen) DrawCircleV((Vector2){ r.x + 16, r.y + r.height / 2 }, 5, ModeColor((GameMode)i));
+    }
+    DrawModeDescription(game, shown);
+
+    /* 2. Map size on the right, with a START button. */
+    UiDrawText(&game->text, "2. MAP SIZE", 660, 116, 17, COLOR_DIM_TEXT);
     DrawField(game, 0, "WIDTH");
     DrawField(game, 1, "HEIGHT");
-    DrawCentered(game, "x", 205, 40, COLOR_DIM_TEXT);
+    UiDrawText(&game->text, "x", 778, 178, 34, COLOR_DIM_TEXT);
+    DrawButton(game, StartButtonRect(), "START  (ENTER)", 20, MouseOver(StartButtonRect()),
+               ModeColor(game->mode));
 
     if (in->error[0] != '\0') {
-        DrawCentered(game, in->error, 278, 22, RED);
+        DrawCentered(game, in->error, 290, 20, RED);
     } else {
-        DrawCentered(game, TextFormat("Choose the map size (%d - %d each), then press ENTER",
-                                      MAP_MIN_SIZE, MAP_MAX_SIZE), 278, 20, RAYWHITE);
+        DrawCentered(game, TextFormat("Map size: %d - %d each side", MAP_MIN_SIZE, MAP_MAX_SIZE),
+                     292, 17, COLOR_DIM_TEXT);
     }
 
     DrawGuide(game, 322);
 
-    DrawCentered(game, "Type numbers    TAB / arrows: switch field    ENTER: start", 628, 18, COLOR_DIM_TEXT);
+    DrawCentered(game, "Type numbers    TAB: switch field    M: change mode    ENTER: start", 628, 18, COLOR_DIM_TEXT);
     DrawOffsetLine(game, 656);
     if (game->highScore > 0) {
         DrawCentered(game, TextFormat("High score: %d", game->highScore), 686, 20, GOLD);
@@ -317,17 +431,54 @@ void ScreensDrawMapInput(const Game *game)
 }
 /* ---------- Pause ---------- */
 
+/* Pause menu entries, top to bottom. */
+#define PAUSE_RESUME    0
+#define PAUSE_RESTART   1
+#define PAUSE_MAIN_MENU 2
+
+/* Clickable area of pause-menu button `index`. */
+static Rectangle PauseButtonRect(int index)
+{
+    return (Rectangle){ SCREEN_WIDTH / 2.0f - 150, 282.0f + index * 56.0f, 300, 44 };
+}
+
+static void ChoosePauseOption(Game *game, int option)
+{
+    UpdateCursor(false);
+    if (option == PAUSE_RESUME) {
+        GameplaySetPaused(game, false);
+    } else if (option == PAUSE_RESTART) {
+        /* Same map size and mode, fresh snake and score. */
+        GameplayQuitRound(game);
+        if (!GameplayStartRound(game)) ScreensOpenMapInput(game);
+    } else {
+        GameplayQuitRound(game);
+        ScreensOpenMapInput(game);
+    }
+}
+
 void ScreensUpdatePaused(Game *game)
 {
     int key = GetKeyPressed();
     while (key != 0) {
         switch (key) {
-            case KEY_P: case KEY_ESCAPE: case KEY_ENTER: case KEY_SPACE:
-                GameplaySetPaused(game, false);
+            case KEY_P: case KEY_ESCAPE:
+                ChoosePauseOption(game, PAUSE_RESUME);
+                return;
+            case KEY_W: case KEY_UP:
+                if (game->pauseSelection > PAUSE_RESUME) game->pauseSelection--;
+                break;
+            case KEY_S: case KEY_DOWN:
+                if (game->pauseSelection < PAUSE_MAIN_MENU) game->pauseSelection++;
+                break;
+            case KEY_ENTER: case KEY_KP_ENTER: case KEY_SPACE:
+                ChoosePauseOption(game, game->pauseSelection);
+                return;
+            case KEY_R:
+                ChoosePauseOption(game, PAUSE_RESTART);
                 return;
             case KEY_Q:
-                GameplayQuitRound(game);
-                ScreensOpenMapInput(game);
+                ChoosePauseOption(game, PAUSE_MAIN_MENU);
                 return;
             case KEY_LEFT_BRACKET: case KEY_RIGHT_BRACKET:
                 AdjustOffset(game, key);
@@ -337,14 +488,45 @@ void ScreensUpdatePaused(Game *game)
         }
         key = GetKeyPressed();
     }
+
+    /* Mouse: same rules as the end-of-round menu. */
+    bool moved = (GetMouseDelta().x != 0.0f || GetMouseDelta().y != 0.0f);
+    bool overButton = false;
+    for (int i = PAUSE_RESUME; i <= PAUSE_MAIN_MENU; i++) {
+        if (!MouseOver(PauseButtonRect(i))) continue;
+        overButton = true;
+        if (moved) game->pauseSelection = i;
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            ChoosePauseOption(game, i);
+            return;
+        }
+    }
+    UpdateCursor(overButton);
 }
 
 void ScreensDrawPaused(const Game *game)
 {
-    DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(BLACK, 0.6f));
-    DrawCentered(game, "PAUSED", 240, 64, RAYWHITE);
-    DrawCentered(game, "P / ESC / ENTER: resume      Q: quit to the map screen", 340, 22, RAYWHITE);
-    DrawOffsetLine(game, 400);
+    DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(BLACK, 0.65f));
+
+    Color accent = ModeColor(game->mode);
+    Rectangle panel = { SCREEN_WIDTH / 2.0f - 320, 150, 640, 410 };
+    DrawRectangleRounded(panel, 0.08f, 8, COLOR_PANEL);
+    DrawRectangleRoundedLinesEx(panel, 0.08f, 8, 2.0f, Fade(accent, 0.7f));
+
+    DrawCentered(game, "PAUSED", 172, 52, RAYWHITE);
+    DrawCentered(game, TextFormat("%s   -   Level %d  (%.0f BPM)   -   Score %d",
+                                  GameModeName(game->mode), game->level, game->rhythm.bpm,
+                                  game->score),
+                 236, 18, accent);
+
+    const char *labels[3] = { "Resume", "Restart", "Main Menu" };
+    for (int i = PAUSE_RESUME; i <= PAUSE_MAIN_MENU; i++) {
+        DrawButton(game, PauseButtonRect(i), labels[i], 22, game->pauseSelection == i, accent);
+    }
+
+    DrawCentered(game, "ESC / P: resume     W / S + ENTER: choose     R: restart     Q: main menu",
+                 460, 16, COLOR_DIM_TEXT);
+    DrawOffsetLine(game, 500);
 }
 
 /* ---------- End of round: New Game / Quit ---------- */
@@ -355,6 +537,15 @@ void ScreensDrawPaused(const Game *game)
 #define MENU_INFINITE   1
 #define MENU_HARDCORE   2
 #define MENU_QUIT       3
+
+#define MENU_TOP        252     /* y of the first entry */
+#define MENU_STEP       38      /* distance between entries */
+
+/* Clickable area of end-menu entry `index`. */
+static Rectangle MenuOptionRect(int index)
+{
+    return (Rectangle){ SCREEN_WIDTH / 2.0f - 170, (float)(MENU_TOP + index * MENU_STEP - 5), 340, 36 };
+}
 
 static void ChooseMenuOption(Game *game)
 {
@@ -399,6 +590,24 @@ void ScreensUpdateRoundEnd(Game *game)
         }
         key = GetKeyPressed();
     }
+
+    /* Mouse: moving over an entry selects it, clicking chooses it. Only a
+     * moving mouse changes the selection, so a mouse resting on the menu
+     * does not fight with the W / S keys. */
+    bool moved = (GetMouseDelta().x != 0.0f || GetMouseDelta().y != 0.0f);
+    bool overButton = false;
+    for (int i = MENU_NEW_GAME; i <= MENU_QUIT; i++) {
+        if (!MouseOver(MenuOptionRect(i))) continue;
+        overButton = true;
+        if (moved) game->menuSelection = i;
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            game->menuSelection = i;
+            UpdateCursor(false);
+            ChooseMenuOption(game);
+            return;
+        }
+    }
+    UpdateCursor(overButton);
 }
 
 static void DrawMenuOption(const Game *game, const char *text, int y, bool selected)
@@ -448,11 +657,11 @@ void ScreensDrawRoundEnd(const Game *game)
         DrawCentered(game, TextFormat("High score: %d", game->highScore), 222, 20, COLOR_DIM_TEXT);
     }
 
-    DrawMenuOption(game, "New Game", 252, game->menuSelection == MENU_NEW_GAME);
-    DrawMenuOption(game, "Infinite Version", 290, game->menuSelection == MENU_INFINITE);
-    DrawMenuOption(game, "Hard Core", 328, game->menuSelection == MENU_HARDCORE);
-    DrawMenuOption(game, "Quit", 366, game->menuSelection == MENU_QUIT);
-    DrawCentered(game, "W / S to choose, ENTER to confirm  (N / I / H / Q shortcuts)", 404, 16, COLOR_DIM_TEXT);
+    const char *entries[4] = { "New Game", "Infinite Version", "Hard Core", "Quit" };
+    for (int i = MENU_NEW_GAME; i <= MENU_QUIT; i++) {
+        DrawMenuOption(game, entries[i], MENU_TOP + i * MENU_STEP, game->menuSelection == i);
+    }
+    DrawCentered(game, "Mouse, or W / S + ENTER  (N / I / H / Q shortcuts)", 404, 16, COLOR_DIM_TEXT);
 
     /* The same "how to play" panel as on the start screen, as a reminder
      * before the next round. */

@@ -95,6 +95,7 @@ static void EndRound(Game *game, bool won)
 void GameplaySetPaused(Game *game, bool paused)
 {
     AudioMusicSetPaused(&game->audio, paused);
+    if (paused) game->pauseSelection = 0;     /* the pause menu starts on Resume */
     game->screen = paused ? SCREEN_PAUSED : SCREEN_PLAYING;
 }
 

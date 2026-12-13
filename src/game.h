@@ -89,6 +89,7 @@ typedef struct {
     MapInput mapInput;  /* map size input screen */
     int menuSelection;  /* end-of-round prompt: 0 New Game, 1 Infinite, 2 Hard Core, 3 Quit */
     GameMode mode;      /* Normal, Infinite Version or Hard Core */
+    int pauseSelection; /* pause menu: 0 = Resume, 1 = Restart, 2 = Main Menu */
     bool quitRequested; /* set by "Quit" on desktop to leave the main loop */
     bool showDebug;     /* F3: show clock / audio diagnostics */
 

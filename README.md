@@ -21,7 +21,10 @@ Written in C with [raylib](https://www.raylib.com/), playable in the browser
 ## How to play
 
 1. Click **Click to start** (browsers need a click before they play sound).
-2. Type the map **width** and **height** (5 – 40 each) and press **ENTER**.
+2. On the start screen, **choose a mode** (click a mode button, or press
+   **M**; moving the mouse over a mode shows what is special about it), type
+   the map **width** and **height** (5 – 40 each) and press **START** or
+   **ENTER**.
 3. After the count-in (*READY, 3, 2, 1, GO!*) the snake moves one cell per beat.
 4. Steer with **W A S D**. Every press is also a **tap**: press on the kick drum
    for PERFECT / GOOD and a growing combo. Turning always works — timing only
@@ -38,26 +41,29 @@ Written in C with [raylib](https://www.raylib.com/), playable in the browser
 
 **Infinite Version:** the same game without a last level. Every 3 food is
 still a new level, and the music keeps getting faster with no upper limit
-(+14 BPM per level). It has its own song (a tropical-pop marimba groove)
-and matching marimba sound effects. It ends only when you crash.
+(+14 BPM per level). Its song is a catchy pop tune whose beat is easy to
+hear, with matching marimba sound effects. It ends only when you crash.
 
 **Hard Core:** like the Infinite Version (no last level), but every level
 is **+35 BPM** (`HARDCORE_BPM_PER_LEVEL`): 100 → 135 → 170 → 205 → ...
-It has its own sassy pop / R&B song and finger-snap sound effects.
+Its song is boss-battle music, with matching hard-hitting sound effects.
 
-Choose a mode in the end menu, or press **M** on the map size screen to
-cycle Normal → Infinite Version → Hard Core.
+Choose a mode on the start screen or in the end menu.
+
+**Pause (ESC or P):** a pause panel with **Resume**, **Restart** (same map
+and mode) and **Main Menu**, usable with the mouse or the keyboard.
 
 ### Controls
 
 | Key | Action |
 |---|---|
 | W / A / S / D | Turn up / left / down / right (and tap the beat) |
+| Mouse | Click mode buttons, fields, START, pause and end-menu buttons |
 | P or ESC | Pause / resume |
-| Q (paused) | Quit to the map screen |
+| R / Q (paused) | Restart the round / back to the main menu |
 | `[` / `]` | Audio offset −/+ 10 ms (title and pause screens) |
-| M (map screen) | Cycle the mode: Normal / Infinite Version / Hard Core |
-| W / S + ENTER | Choose New Game / Infinite Version / Hard Core / Quit at the end (N / I / H / Q shortcuts) |
+| M (start screen) | Cycle the mode: Normal / Infinite Version / Hard Core |
+| W / S + ENTER | Choose in the pause and end menus (end menu shortcuts: N / I / H / Q) |
 | F3 | Show timing diagnostics |
 
 ## Features
@@ -99,19 +105,19 @@ chosen with `rand() % 3`**:
   tap per beat counts. Combo gives ×2 / ×3 / ×4 score multipliers.
 - **Real-time music synthesizer** (no audio files): drums, bass, chords and
   melody generated sample by sample (`songs.c`). One original 8-bar song
-  per mode, each in the style of a pop genre:
-  - **Normal** — melodic progressive house (F#m–D–A–E): four-on-the-floor
-    kick, wide "supersaw" chords (two detuned saws per note) that *pump*
-    (duck after every kick and swell back, like EDM side-chaining), off-beat
-    bass, a plucked lead melody, claps and open hi-hats.
-  - **Infinite Version** — tropical / dancehall pop (Bm–Em–G–A) on the
-    "3-3-2" rhythm (a bar of sixteenths felt as 3 + 3 + 2, 3 + 3 + 2): a
-    marimba riff (sine + 4th harmonic, like a real marimba bar) and the bass
-    both hit those accents, quiet ghost kicks push them, plus claps, marimba
-    chords and a shaker.
-  - **Hard Core** — sassy pop / R&B (Gm–Eb–Cm–D): finger snaps on 2 and 4,
-    a funky staccato square bass with octave jumps, a staccato synth riff,
-    organ chord stabs and a hi-hat roll at the end of each bar.
+  per mode, each with its own mood:
+  - **Normal — relaxing lo-fi** (Fmaj7–Em7–Dm7–Cmaj7): soft kick, jazzy
+    electric-piano chords with a slow tremolo, warm sine bass, quiet rim
+    clicks, a music-box melody with lots of space, and faint vinyl crackle.
+  - **Infinite Version — catchy pop with a beat you can hear** (G–D–Em–C):
+    loud kick on every beat, clap on 2 and 4, one crisp hi-hat exactly
+    between the beats ("boom – tss – clap – tss"), an octave bass bouncing
+    on every 8th note, off-beat piano chords and a bright synth melody.
+  - **Hard Core — boss battle** (Dm–Bb–Eb–A): a distorted bass chugging on
+    every 16th note, heavy distorted power-chord stabs, a slow menacing lead,
+    big snare, double kicks, an impact every 4 bars and a snare roll before
+    the loop. The Eb (a half step above D) and the C# of A major give the
+    dark, threatening sound.
 
   In every song the kick is exactly on every beat (the tap cue). The music
   counts time in beats, so tempo changes are seamless.
@@ -129,8 +135,8 @@ chosen with `rand() % 3`**:
   stars), boosters, level-up, lost lives, crashes and winning. PERFECT and
   GOOD taps get a short, low percussion tick (clave / wooden knock), like a
   rhythm game. Every mode has its own effect set that matches its song:
-  marimba notes in B minor for the Infinite Version, finger snaps and
-  square-wave stabs in G minor for Hard Core.
+  marimba notes in G major for the Infinite Version, hard clicks and
+  square-wave stabs in D minor for Hard Core.
 - **Glowing snake and dynamic lighting:** the snake is the only light in a
   dark arena. Its equal-width body glows (warm orange, cyan during Speed),
   the board around it is lit, and every obstacle and fruit casts a soft
@@ -199,7 +205,7 @@ src/
   main.c       entry point: create game, run main loop, destroy (desktop and web)
   config.h     ALL tunable constants (speed, boosters, windows, sizes, ...)
   game.c/.h    the Game struct (all state) and per-frame screen dispatch
-  screens.c/.h map size input, pause menu, New Game / Quit prompt
+  screens.c/.h start screen (mode buttons + map size), pause menu, end-of-round menu
   gameplay.c/.h rules of a round: beat scheduler, steps, collisions, food, levels
   map.c/.h     malloc'd grid + breadth-first connectivity check
   snake.c/.h   snake body as a malloc'd ring buffer
