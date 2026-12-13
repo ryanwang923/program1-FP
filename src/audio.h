@@ -53,9 +53,9 @@ typedef enum {
 /* Which song the synthesizer plays (see songs.h). All keep the kick on
  * every beat. Each song also has its own set of sound effects. */
 typedef enum {
-    SONG_NORMAL = 0,    /* melodic progressive house: normal game */
-    SONG_INFINITE,      /* tropical 3-3-2 marimba groove: Infinite Version */
-    SONG_HARDCORE,      /* sassy pop / R&B with finger snaps: Hard Core */
+    SONG_NORMAL = 0,    /* relaxing lo-fi: normal game */
+    SONG_INFINITE,      /* catchy pop with a very clear beat: Infinite Version */
+    SONG_HARDCORE,      /* boss-battle music: Hard Core */
     SONG_COUNT
 } SongId;
 

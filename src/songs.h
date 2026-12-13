@@ -5,18 +5,17 @@
  * on a 16th-note grid. In EVERY song the kick drum lands exactly on each
  * beat, because the kick is what the player taps along with.
  *
- *   SONG_NORMAL    melodic progressive-house / future-bass style
- *                  (F#m - D - A - E): pumping supersaw chords, off-beat
- *                  bass, a plucked lead melody, claps and open hi-hats.
- *   SONG_INFINITE  tropical / dancehall-pop style (Bm - Em - G - A) built
- *                  on the "3-3-2" rhythm: marimba riff, bass on the same
- *                  3-3-2 accents, ghost kicks, claps and a shaker.
- *   SONG_HARDCORE  sassy pop / R&B style (Gm - Eb - Cm - D): finger snaps,
- *                  a funky staccato bass, a staccato synth riff, organ
- *                  chord stabs and rolling hi-hats.
+ *   SONG_NORMAL    relaxing lo-fi (Fmaj7 - Em7 - Dm7 - Cmaj7): soft kick,
+ *                  electric piano, warm sine bass, rim clicks, a quiet
+ *                  music-box melody and vinyl crackle.
+ *   SONG_INFINITE  catchy pop with a very clear beat (G - D - Em - C):
+ *                  loud kick, clap on 2 and 4, one crisp hi-hat between
+ *                  the beats, bouncing octave bass, piano and synth lead.
+ *   SONG_HARDCORE  boss battle (Dm - Bb - Eb - A): distorted 16th-note
+ *                  bass, heavy power-chord stabs, a menacing lead, double
+ *                  kicks, impacts and snare rolls.
  *
- * All melodies, riffs and bass lines are original; only the general
- * style of each song follows a well-known pop genre.
+ * All melodies, chords and bass lines are original.
  *
  * AI disclosure: songs composed and coded with Claude (Anthropic).
  * Checked by: listening to all three songs in the desktop and web builds

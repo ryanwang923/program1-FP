@@ -76,7 +76,7 @@ static void AddNote(float *buf, int bufFrames, float start, float length,
     AddTone(buf, bufFrames, start, length, f, f, volume, shape);
 }
 
-/* Infinite Version effects: marimba notes in B minor, the key of the
+/* Infinite Version effects: marimba notes in G major, the key of the
  * Infinite song, so they blend into the music.
  * Each Fill...Sfx function writes the effect into `mix` and returns its
  * length in seconds, or 0 when that effect uses the normal version. */
@@ -84,16 +84,16 @@ static float FillInfiniteSfx(float *mix, int frames, SfxId id)
 {
     switch (id) {
         case SFX_EAT: {
-            /* Wooden "chomp", a quick run up B minor, a soft shimmer. */
-            AddNote(mix, frames, 0.0f, 0.08f, 71, 0.30f, WAVE_MARIMBA);    /* B4 */
-            const int notes[3] = { 86, 90, 95 };                           /* D6 F#6 B6 */
+            /* Wooden "chomp", a quick run up G major, a soft shimmer. */
+            AddNote(mix, frames, 0.0f, 0.08f, 67, 0.30f, WAVE_MARIMBA);    /* G4 */
+            const int notes[3] = { 83, 86, 91 };                           /* B5 D6 G6 */
             for (int i = 0; i < 3; i++)
                 AddNote(mix, frames, 0.05f + i * 0.055f, 0.22f, notes[i], 0.26f, WAVE_MARIMBA);
             AddTone(mix, frames, 0.16f, 0.28f, 3951, 4186, 0.05f, WAVE_SINE);
             return 0.45f;
         }
         case SFX_BOOSTER: {
-            const int notes[4] = { 71, 74, 78, 83 };                       /* B D F# B */
+            const int notes[4] = { 67, 71, 74, 79 };                       /* G B D G */
             for (int i = 0; i < 4; i++)
                 AddNote(mix, frames, i * 0.06f, 0.16f, notes[i], 0.32f, WAVE_MARIMBA);
             return 0.36f;
@@ -102,10 +102,10 @@ static float FillInfiniteSfx(float *mix, int frames, SfxId id)
             AddTone(mix, frames, 0.0f, 0.45f, 0, 0, 0.45f, WAVE_NOISE);
             AddTone(mix, frames, 0.0f, 0.40f, 160, 40, 0.55f, WAVE_SINE);
             AddNote(mix, frames, 0.0f, 0.25f, 62, 0.30f, WAVE_MARIMBA);    /* D4 */
-            AddNote(mix, frames, 0.12f, 0.35f, 59, 0.30f, WAVE_MARIMBA);   /* B3 */
+            AddNote(mix, frames, 0.12f, 0.35f, 55, 0.30f, WAVE_MARIMBA);   /* G3 */
             return 0.50f;
         case SFX_LIFE_LOST: {
-            const int notes[3] = { 78, 74, 71 };                           /* F# D B, falling */
+            const int notes[3] = { 74, 71, 67 };                           /* D B G, falling */
             for (int i = 0; i < 3; i++)
                 AddNote(mix, frames, i * 0.08f, 0.18f, notes[i], 0.32f, WAVE_MARIMBA);
             return 0.40f;
@@ -121,7 +121,7 @@ static float FillInfiniteSfx(float *mix, int frames, SfxId id)
             AddNote(mix, frames, 0.0f, 0.08f, 66, 0.22f, WAVE_MARIMBA);
             return 0.08f;
         case SFX_LEVEL_UP: {
-            const int notes[4] = { 81, 85, 88, 93 };                       /* A C# E A */
+            const int notes[4] = { 74, 78, 81, 86 };                       /* D F# A D */
             for (int i = 0; i < 4; i++)
                 AddNote(mix, frames, i * 0.07f, 0.18f, notes[i], 0.28f, WAVE_MARIMBA);
             return 0.42f;
@@ -134,22 +134,22 @@ static float FillInfiniteSfx(float *mix, int frames, SfxId id)
     }
 }
 
-/* Hard Core effects: finger snaps and short square-wave "funk" stabs in
- * G minor, the key of the Hard Core song. */
+/* Hard Core effects: hard clicks and square-wave stabs in D minor, the
+ * key of the boss-battle song. */
 static float FillHardcoreSfx(float *mix, int frames, SfxId id)
 {
     switch (id) {
         case SFX_EAT: {
-            /* Snap, then a quick bright run up G minor. */
+            /* Click, then a quick bright run up D minor. */
             AddTone(mix, frames, 0.0f, 0.02f, 0, 0, 0.25f, WAVE_NOISE);
-            const int notes[3] = { 79, 86, 91 };                           /* G5 D6 G6 */
+            const int notes[3] = { 74, 81, 86 };                           /* D5 A5 D6 */
             for (int i = 0; i < 3; i++)
                 AddNote(mix, frames, 0.03f + i * 0.05f, 0.12f, notes[i], 0.16f, WAVE_SQUARE);
             AddTone(mix, frames, 0.14f, 0.26f, 3136, 3520, 0.06f, WAVE_SINE);
             return 0.42f;
         }
         case SFX_BOOSTER: {
-            const int notes[4] = { 67, 70, 74, 79 };                       /* G Bb D G */
+            const int notes[4] = { 62, 65, 69, 74 };                       /* D F A D */
             for (int i = 0; i < 4; i++)
                 AddNote(mix, frames, i * 0.055f, 0.09f, notes[i], 0.20f, WAVE_SQUARE);
             return 0.30f;
@@ -157,32 +157,32 @@ static float FillHardcoreSfx(float *mix, int frames, SfxId id)
         case SFX_CRASH:
             AddTone(mix, frames, 0.0f, 0.45f, 0, 0, 0.50f, WAVE_NOISE);
             AddTone(mix, frames, 0.0f, 0.40f, 160, 40, 0.55f, WAVE_SINE);
-            AddTone(mix, frames, 0.0f, 0.35f, 196, 98, 0.16f, WAVE_SQUARE); /* G3 sliding down */
+            AddTone(mix, frames, 0.0f, 0.35f, 147, 73, 0.16f, WAVE_SQUARE); /* D3 sliding down */
             return 0.50f;
         case SFX_LIFE_LOST: {
-            const int notes[3] = { 74, 70, 67 };                           /* D Bb G, falling */
+            const int notes[3] = { 69, 65, 62 };                           /* A F D, falling */
             for (int i = 0; i < 3; i++)
                 AddNote(mix, frames, i * 0.08f, 0.12f, notes[i], 0.20f, WAVE_SQUARE);
             return 0.34f;
         }
         case SFX_TAP_PERFECT:
-            /* Finger snap with a C5 "tock" underneath. */
+            /* Hard click with a C5 "tock" underneath. */
             AddTone(mix, frames, 0.0f, 0.020f, 0, 0, 0.22f, WAVE_NOISE);
             AddTone(mix, frames, 0.0f, 0.07f, 540, 500, 0.20f, WAVE_SINE);
             return 0.07f;
         case SFX_TAP_GOOD:
-            /* Softer snap, lower tone. */
+            /* Softer click, lower tone. */
             AddTone(mix, frames, 0.0f, 0.015f, 0, 0, 0.12f, WAVE_NOISE);
             AddTone(mix, frames, 0.0f, 0.06f, 370, 340, 0.16f, WAVE_SINE);
             return 0.06f;
         case SFX_LEVEL_UP: {
-            const int notes[4] = { 74, 78, 81, 86 };                       /* D F# A D */
+            const int notes[4] = { 69, 73, 76, 81 };                       /* A C# E A */
             for (int i = 0; i < 4; i++)
                 AddNote(mix, frames, i * 0.07f, 0.11f, notes[i], 0.20f, WAVE_SQUARE);
             return 0.40f;
         }
         case SFX_MENU:
-            AddNote(mix, frames, 0.0f, 0.05f, 79, 0.14f, WAVE_SQUARE);     /* G5 */
+            AddNote(mix, frames, 0.0f, 0.05f, 74, 0.14f, WAVE_SQUARE);     /* D5 */
             return 0.05f;
         default:
             return 0.0f;
